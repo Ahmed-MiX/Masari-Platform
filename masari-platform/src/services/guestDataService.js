@@ -3,7 +3,7 @@ const GUEST_DATA_KEY = 'masari_guest_data';
 
 export const guestDataService = {
   // Save complete guest data
-  saveGuestData: (data) => {
+  saveGuestData(data) {
     try {
       localStorage.setItem(GUEST_DATA_KEY, JSON.stringify(data));
     } catch (error) {
@@ -12,7 +12,7 @@ export const guestDataService = {
   },
 
   // Get complete guest data
-  getGuestData: () => {
+  getGuestData() {
     try {
       const data = localStorage.getItem(GUEST_DATA_KEY);
       return data ? JSON.parse(data) : null;
@@ -23,8 +23,8 @@ export const guestDataService = {
   },
 
   // Initialize guest profile (basic info)
-  initializeGuestProfile: (profile) => {
-    const existingData = guestDataService.getGuestData() || {};
+  initializeGuestProfile(profile) {
+    const existingData = this.getGuestData() || {};
     const updatedData = {
       ...existingData,
       profile: {
@@ -38,8 +38,8 @@ export const guestDataService = {
   },
 
   // Save assessment answers
-  saveAssessmentAnswers: (answers) => {
-    const existingData = guestDataService.getGuestData() || {};
+  saveAssessmentAnswers(answers) {
+    const existingData = this.getGuestData() || {};
     const updatedData = {
       ...existingData,
       assessment: {
@@ -53,8 +53,8 @@ export const guestDataService = {
   },
 
   // Save specialization knowledge choice (yes/no)
-  saveSpecializationChoice: (knowsSpecialization) => {
-    const existingData = guestDataService.getGuestData() || {};
+  saveSpecializationChoice(knowsSpecialization) {
+    const existingData = this.getGuestData() || {};
     const updatedData = {
       ...existingData,
       assessment: {
@@ -67,8 +67,8 @@ export const guestDataService = {
   },
 
   // Save selected field/specialization
-  saveSelectedField: (field) => {
-    const existingData = guestDataService.getGuestData() || {};
+  saveSelectedField(field) {
+    const existingData = this.getGuestData() || {};
     const updatedData = {
       ...existingData,
       selectedField: field,
@@ -79,8 +79,8 @@ export const guestDataService = {
   },
 
   // Save selected job
-  saveSelectedJob: (job) => {
-    const existingData = guestDataService.getGuestData() || {};
+  saveSelectedJob(job) {
+    const existingData = this.getGuestData() || {};
     const updatedData = {
       ...existingData,
       selectedJob: job,
@@ -90,8 +90,8 @@ export const guestDataService = {
   },
 
   // Save roadmap progress
-  saveRoadmapProgress: (progress) => {
-    const existingData = guestDataService.getGuestData() || {};
+  saveRoadmapProgress(progress) {
+    const existingData = this.getGuestData() || {};
     const updatedData = {
       ...existingData,
       roadmapProgress: {
@@ -104,32 +104,32 @@ export const guestDataService = {
   },
 
   // Get assessment answers
-  getAssessmentAnswers: () => {
-    const data = guestDataService.getGuestData();
+  getAssessmentAnswers() {
+    const data = this.getGuestData();
     return data?.assessment?.answers || null;
   },
 
   // Get specialization choice
-  getSpecializationChoice: () => {
-    const data = guestDataService.getGuestData();
+  getSpecializationChoice() {
+    const data = this.getGuestData();
     return data?.assessment?.knowsSpecialization || null;
   },
 
   // Get selected field
-  getSelectedField: () => {
-    const data = guestDataService.getGuestData();
+  getSelectedField() {
+    const data = this.getGuestData();
     return data?.selectedField || null;
   },
 
   // Get selected job
-  getSelectedJob: () => {
-    const data = guestDataService.getGuestData();
+  getSelectedJob() {
+    const data = this.getGuestData();
     return data?.selectedJob || null;
   },
 
   // Set default roadmap career
-  setDefaultRoadmap: (careerId) => {
-    const existingData = guestDataService.getGuestData() || {}
+  setDefaultRoadmap(careerId) {
+    const existingData = this.getGuestData() || {}
     const updatedData = {
       ...existingData,
       defaultRoadmap: careerId,
@@ -138,14 +138,14 @@ export const guestDataService = {
     return updatedData
   },
 
-  getDefaultRoadmap: () => {
-    const data = guestDataService.getGuestData()
+  getDefaultRoadmap() {
+    const data = this.getGuestData()
     return data?.defaultRoadmap || null
   },
 
   // Add career roadmap to favorites
-  addFavoriteRoadmap: (careerId) => {
-    const existingData = guestDataService.getGuestData() || {}
+  addFavoriteRoadmap(careerId) {
+    const existingData = this.getGuestData() || {}
     const favorites = new Set(existingData.favorites || [])
     favorites.add(careerId)
     const updatedData = {
@@ -156,8 +156,8 @@ export const guestDataService = {
     return updatedData
   },
 
-  removeFavoriteRoadmap: (careerId) => {
-    const existingData = guestDataService.getGuestData() || {}
+  removeFavoriteRoadmap(careerId) {
+    const existingData = this.getGuestData() || {}
     const favorites = new Set(existingData.favorites || [])
     favorites.delete(careerId)
     const updatedData = {
@@ -168,8 +168,8 @@ export const guestDataService = {
     return updatedData
   },
 
-  getFavoriteRoadmaps: () => {
-    const data = guestDataService.getGuestData()
+  getFavoriteRoadmaps() {
+    const data = this.getGuestData()
     return data?.favorites || []
   },
 
@@ -193,7 +193,7 @@ export const guestDataService = {
   },
 
   // Clear all guest data
-  clearGuestData: () => {
+  clearGuestData() {
     try {
       localStorage.removeItem(GUEST_DATA_KEY);
     } catch (error) {
@@ -202,14 +202,14 @@ export const guestDataService = {
   },
 
   // Check if guest has started assessment
-  hasStartedAssessment: () => {
-    const data = guestDataService.getGuestData();
+  hasStartedAssessment() {
+    const data = this.getGuestData();
     return !!data?.assessment?.answers;
   },
 
   // Check if guest has selected a field
-  hasSelectedField: () => {
-    const data = guestDataService.getGuestData();
+  hasSelectedField() {
+    const data = this.getGuestData();
     return !!data?.selectedField;
   },
 };

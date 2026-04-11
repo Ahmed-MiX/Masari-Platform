@@ -328,7 +328,7 @@ function Dashboard() {
           {defaultRoadmapCareer && (
             <section className="mb-4 rounded-lg border border-emerald-400/40 bg-emerald-950/10 p-4">
               <h3 className="text-lg font-semibold text-emerald-200">{t('roadmap.defaultRoadmap')}</h3>
-              <p className="text-sm text-emerald-100">{defaultRoadmapCareer.title}</p>
+              <p className="text-sm text-emerald-100">{isArabic && defaultRoadmapCareer.arTitle ? defaultRoadmapCareer.arTitle : defaultRoadmapCareer.title}</p>
               <p className="text-xs text-emerald-200">{defaultRoadmapCareer.category}</p>
             </section>
           )}
@@ -338,7 +338,7 @@ function Dashboard() {
               <h3 className="text-lg font-semibold text-white">{t('roadmap.favoriteRoadmaps')}</h3>
               <ul className="mt-2 space-y-1 text-gray-300">
                 {favoriteRoadmapCareers.map((career) => (
-                  <li key={career.id}>• {career.title} ({career.major})</li>
+                  <li key={career.id}>• {isArabic && career.arTitle ? career.arTitle : career.title} ({career.major})</li>
                 ))}
               </ul>
             </section>
@@ -680,9 +680,9 @@ function Dashboard() {
                   onChange={(e) => setJobFilter(e.target.value)}
                     className="rounded-lg border border-[#3d4f73] bg-[#16253d] px-3 py-2 text-sm text-[#e2eaf7] outline-none focus:border-[#7dd3c8] focus:ring-2 focus:ring-[#7dd3c8]/30"
                 >
-                  <option value="all">All Jobs</option>
-                  <option value="major">By Specialization</option>
-                  <option value="interests">By Interests</option>
+                  <option value="all">{isArabic ? 'جميع الوظائف' : 'All Jobs'}</option>
+                  <option value="major">{isArabic ? 'حسب التخصص' : 'By Specialization'}</option>
+                  <option value="interests">{isArabic ? 'حسب الاهتمامات' : 'By Interests'}</option>
                 </select>
               </div>
             </section>
@@ -699,10 +699,7 @@ function Dashboard() {
                   key={job.id}
                   className="rounded-2xl border border-[#35496b] bg-gradient-to-br from-[#15243d] to-[#192e4a] p-5 shadow-lg shadow-[#091325]/70"
                 >
-                  <h2 className="font-display text-xl font-bold text-[#f1f6ff]">{job.title}</h2>
-                  <p className="mt-2 text-xs font-semibold text-[#9ec8c2]">
-                    {t('dashboard.closestMajor')}: {getMajorLabel(job.match?.closestMajor || job.major, isArabic)} • {t('dashboard.matchPercent')}: {job.match?.matchPercent ?? 0}%
-                  </p>
+                  <h2 className="font-display text-xl font-bold text-masari-light">{isArabic && job.arTitle ? job.arTitle : job.title}</h2>
                   {job.priority && (
                     <p className="mt-2 inline-block rounded-full border border-[#4a688f] bg-[#1d3150] px-2.5 py-1 text-xs font-semibold text-[#d7e6ff]">
                       {t('dashboard.applicationPriority')}: {job.priority}
