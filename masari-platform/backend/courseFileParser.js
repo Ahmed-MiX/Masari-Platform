@@ -17,46 +17,76 @@ function unique(items) {
   return Array.from(new Set(items.filter(Boolean)));
 }
 
+function escapeRegex(value) {
+  return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function countKeywordOccurrences(text, keyword) {
+  const source = String(text || "").toLowerCase();
+  const term = String(keyword || "").toLowerCase().trim();
+  if (!term) return 0;
+
+  // Match the keyword as a standalone token/phrase, not as a substring inside other words.
+  const pattern = new RegExp(`(^|[^a-z0-9])${escapeRegex(term)}([^a-z0-9]|$)`, "g");
+  const matches = source.match(pattern);
+  return matches ? matches.length : 0;
+}
+
 const KEYWORD_MAP = [
   { skill: "API Design", keywords: ["api", "rest", "graphql", "endpoint", "microservice"] },
   { skill: "Node.js", keywords: ["node", "express", "backend", "server-side"] },
   { skill: "Python", keywords: ["python", "jupyter", "notebook"] },
   { skill: "SQL", keywords: ["sql", "database", "relational", "query"] },
-  { skill: "Data Analysis", keywords: ["data analysis", "analysis", "dashboard", "visualization", "analytics"] },
-  { skill: "Statistics", keywords: ["statistics", "probability", "distribution", "hypothesis", "regression"] },
+  { skill: "Data Analysis", keywords: ["data analysis", "dashboard", "visualization", "analytics"], minHits: 2 },
+  { skill: "Statistics", keywords: ["statistics", "probability", "distribution", "hypothesis", "regression"], minHits: 2 },
   { skill: "Testing", keywords: ["testing", "test case", "unit test", "integration test", "qa"] },
-  { skill: "CI/CD", keywords: ["ci/cd", "pipeline", "deployment", "github actions", "automation"] },
-  { skill: "Git", keywords: ["git", "version control", "branch", "commit", "repository"] },
+  { skill: "CI/CD", keywords: ["ci/cd", "pipeline", "deployment", "github actions", "automation"], minHits: 2 },
+  { skill: "Git", keywords: ["git", "version control", "branch", "commit", "repository"], minHits: 2 },
   { skill: "C/C++", keywords: ["c++", "c language", "c programming", "pointer", "memory"] },
   { skill: "Embedded Programming", keywords: ["embedded", "firmware", "microcontroller", "arduino", "stm32"] },
   { skill: "Microcontrollers", keywords: ["microcontroller", "mcu", "embedded", "sensor"] },
   { skill: "Networking", keywords: ["network", "routing", "switching", "tcp", "udp", "dns"] },
   { skill: "Linux", keywords: ["linux", "shell", "bash", "unix", "terminal"] },
-  { skill: "Cloud", keywords: ["cloud", "aws", "azure", "gcp", "devops"] },
-  { skill: "Monitoring", keywords: ["monitoring", "observability", "logs", "metrics", "alerting"] },
+  { skill: "Cloud", keywords: ["cloud", "aws", "azure", "gcp", "devops"], minHits: 2 },
+  { skill: "Monitoring", keywords: ["monitoring", "observability", "logs", "metrics", "alerting"], minHits: 2 },
   { skill: "Security Basics", keywords: ["security", "authentication", "authorization", "threat", "vulnerability"] },
-  { skill: "Requirements Analysis", keywords: ["requirements", "elicitation", "stakeholder", "business need"] },
-  { skill: "Process Mapping", keywords: ["process", "flowchart", "workflow", "bpmn"] },
-  { skill: "Documentation", keywords: ["documentation", "specification", "report", "write-up"] },
-  { skill: "Communication", keywords: ["presentation", "communication", "teamwork", "collaboration"] },
-  { skill: "Project Planning", keywords: ["project plan", "milestone", "schedule", "timeline"] },
+  { skill: "Requirements Analysis", keywords: ["requirements", "elicitation", "stakeholder", "business need"], minHits: 2 },
+  { skill: "Process Mapping", keywords: ["process", "flowchart", "workflow", "bpmn"], minHits: 2 },
+  { skill: "Documentation", keywords: ["documentation", "specification", "report", "write-up"], minHits: 2 },
+  { skill: "Communication", keywords: ["presentation", "communication", "teamwork", "collaboration"], minHits: 2 },
+  { skill: "Project Planning", keywords: ["project plan", "milestone", "schedule", "timeline"], minHits: 2 },
   { skill: "Model Evaluation", keywords: ["model evaluation", "accuracy", "precision", "recall", "f1"] },
-  { skill: "Machine Learning", keywords: ["machine learning", "ml", "ai", "classification", "prediction"] },
-  { skill: "UI/UX", keywords: ["ui", "ux", "design", "prototype", "figma", "user experience"] },
+  { skill: "Machine Learning", keywords: ["machine learning", "classification", "prediction", "training model"] },
+  { skill: "UI/UX", keywords: ["ui", "ux", "ui design", "ux design", "prototype", "figma", "user experience"], minHits: 2 },
 ];
 
-export function extractSkillsFromText(text) {
+export function extractSkillSignalsFromText(text) {
   const normalized = cleanText(text).toLowerCase();
   const scored = KEYWORD_MAP.map((entry) => {
+    const matchedKeywords = [];
     const hits = entry.keywords.reduce((count, keyword) => {
-      return normalized.includes(keyword) ? count + 1 : count;
+      const keywordHits = countKeywordOccurrences(normalized, keyword);
+      if (keywordHits > 0) {
+        matchedKeywords.push(keyword);
+      }
+      return count + keywordHits;
     }, 0);
-    return { skill: entry.skill, hits };
-  }).filter((item) => item.hits > 0);
 
-  const skills = scored
-    .sort((a, b) => b.hits - a.hits)
-    .map((item) => item.skill);
+    return {
+      skill: entry.skill,
+      hits,
+      matchedKeywords,
+      minHits: entry.minHits || 1,
+    };
+  })
+    .filter((item) => item.hits >= item.minHits)
+    .sort((a, b) => b.hits - a.hits);
+
+  return scored;
+}
+
+export function extractSkillsFromText(text) {
+  const skills = extractSkillSignalsFromText(text).map((item) => item.skill);
 
   return unique(skills);
 }
@@ -104,9 +134,13 @@ export async function extractTextFromCourseFile({ buffer, mimetype = "", origina
     return parsePptx(buffer);
   }
 
+  if (ext === "ppt") {
+    throw new Error("Legacy .ppt files are not supported yet. Please save/export the file as .pptx and upload again.");
+  }
+
   if (mime.startsWith("text/") || ext === "txt" || ext === "md" || ext === "csv") {
     return cleanText(Buffer.from(buffer).toString("utf8"));
   }
 
-  throw new Error("Unsupported file type. Use PDF, DOCX, PPTX, TXT, MD, or CSV.");
+  throw new Error("Unsupported file type. Use PDF, DOCX, PPT or PPTX, TXT, MD, or CSV.");
 }

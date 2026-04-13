@@ -11,7 +11,7 @@ import { useLanguage } from '../hooks/useLanguage.jsx'
 import { getCurrentUser } from '../services/auth'
 import { guestDataService } from '../services/guestDataService'
 import { ensureRoadmapProgress, buildRoadmapProgressKey, upsertRoadmapCourseProgress } from '../services/roadmapProgress'
-import { analyzeCourseFile, analyzeRoadmapSelection } from '../services/aiGapService'
+import { analyzeCourseFile, analyzeCourseFilesBatch, analyzeRoadmapSelection } from '../services/aiGapService'
 
 const fieldList = [
   'Software Engineering',
@@ -284,6 +284,7 @@ function RoadMap() {
   const [selectedCourseName, setSelectedCourseName] = useState('')
   const [selectedCourseSemester, setSelectedCourseSemester] = useState('1')
   const [uploadedCourseFile, setUploadedCourseFile] = useState(null)
+  const [uploadedCourseFiles, setUploadedCourseFiles] = useState([])
   const [courseFileLoading, setCourseFileLoading] = useState(false)
   const [courseFileError, setCourseFileError] = useState('')
   const [courseFileResult, setCourseFileResult] = useState(null)
@@ -623,8 +624,9 @@ function RoadMap() {
   }
 
   const handleAnalyzeCourseFile = async () => {
-    if (!uploadedCourseFile) {
-      setCourseFileError(isArabic ? 'اختر ملف المقرر أولًا.' : 'Please choose a course file first.')
+    const files = uploadedCourseFiles.length ? uploadedCourseFiles : (uploadedCourseFile ? [uploadedCourseFile] : [])
+    if (!files.length) {
+      setCourseFileError(isArabic ? 'اختر ملفًا واحدًا على الأقل للمقرر أولًا.' : 'Please choose at least one file for this course first.')
       return
     }
 
@@ -632,14 +634,23 @@ function RoadMap() {
       setCourseFileLoading(true)
       setCourseFileError('')
 
-      const result = await analyzeCourseFile({
-        file: uploadedCourseFile,
-        courseCode: selectedCourseCode,
-        courseName: selectedCourseName || uploadedCourseFile.name,
-        major: selectedMajor,
-        category: selectedJob?.category || fieldSelected,
-        marketRequirements: getMarketRequirementsForMajor(selectedMajor),
-      })
+      const result = files.length > 1
+        ? await analyzeCourseFilesBatch({
+            files,
+            courseCode: selectedCourseCode,
+            courseName: selectedCourseName || files[0].name,
+            major: selectedMajor,
+            category: selectedJob?.category || fieldSelected,
+            marketRequirements: getMarketRequirementsForMajor(selectedMajor),
+          })
+        : await analyzeCourseFile({
+            file: files[0],
+            courseCode: selectedCourseCode,
+            courseName: selectedCourseName || files[0].name,
+            major: selectedMajor,
+            category: selectedJob?.category || fieldSelected,
+            marketRequirements: getMarketRequirementsForMajor(selectedMajor),
+          })
 
       setCourseFileResult(result)
 
@@ -651,15 +662,15 @@ function RoadMap() {
       })
 
       const transcriptCourse = {
-        code: selectedCourseCode || uploadedCourseFile.name,
-        title: selectedCourseName || uploadedCourseFile.name,
+        code: selectedCourseCode || files[0].name,
+        title: selectedCourseName || result?.inferredCourse?.inferredTitle || files[0].name,
         major: selectedMajor,
         semester: Number(selectedCourseSemester) || 1,
         creditHours: 3,
         grade: result?.summary?.coveragePercent ?? 85,
         skills: extractedSkills,
         source: 'uploaded-course-file',
-        fileName: uploadedCourseFile.name,
+        fileName: files.map((item) => item.name).join(' | '),
         uploadedAt: new Date().toISOString(),
       }
 
@@ -818,10 +829,20 @@ function RoadMap() {
               </label>
               <input
                 type="file"
-                accept=".pdf,.docx,.pptx,.txt,.md,.csv"
-                onChange={(event) => setUploadedCourseFile(event.target.files?.[0] || null)}
+                accept=".pdf,.docx,.ppt,.pptx,.txt,.md,.csv"
+                multiple
+                onChange={(event) => {
+                  const selectedFiles = Array.from(event.target.files || [])
+                  setUploadedCourseFiles(selectedFiles)
+                  setUploadedCourseFile(selectedFiles[0] || null)
+                }}
                 className="mt-1 block w-full text-xs text-gray-200 file:mr-3 file:rounded-md file:border-0 file:bg-masari-primary file:px-3 file:py-1.5 file:font-semibold file:text-white"
               />
+              <p className="mt-2 text-xs text-sky-200">
+                {isArabic
+                  ? `عدد الملفات المختارة لهذا المقرر: ${uploadedCourseFiles.length || (uploadedCourseFile ? 1 : 0)}`
+                  : `Selected files for this course: ${uploadedCourseFiles.length || (uploadedCourseFile ? 1 : 0)}`}
+              </p>
             </div>
           </div>
 
@@ -839,8 +860,8 @@ function RoadMap() {
 
             <p className="text-xs text-gray-300">
               {isArabic
-                ? 'يمكنك تكرار العملية لكل مقرر في هذا التخصص حتى يكتمل التحليل.'
-                : 'Repeat this for each course in the major until the analysis is complete.'}
+                ? 'اختر كود مقرر واحد، ثم ارفع كل ملفاته دفعة واحدة ليتم التحليل بشكل مجمّع أدق.'
+                : 'Pick one course code, then upload all files for that course in one batch for more accurate analysis.'}
             </p>
           </div>
 
@@ -861,6 +882,46 @@ function RoadMap() {
                   <span className="font-semibold text-sky-300">{isArabic ? 'المهارات المطابقة' : 'Matched skills'}:</span> {courseFileResult.matchedSkills?.length || 0}
                 </p>
               </div>
+
+              {courseFileResult.inferredCourse && (
+                <div className="rounded-md border border-sky-400/30 bg-gray-900 p-2">
+                  <p className="font-semibold text-sky-300">
+                    {isArabic ? 'المقرر المستنتج تلقائيًا' : 'Inferred course identity'}
+                  </p>
+                  <p className="mt-1 text-xs text-gray-200">
+                    {(courseFileResult.inferredCourse.inferredTitle || (isArabic ? 'غير محدد' : 'Unknown'))}
+                    {' - '}
+                    {isArabic ? 'الثقة' : 'Confidence'}: {courseFileResult.inferredCourse.confidencePercent ?? 0}%
+                  </p>
+                  <p className="mt-1 text-[11px] text-gray-300">
+                    {isArabic ? 'عدد الملفات المحللة' : 'Analyzed files'}: {courseFileResult.analyzedFilesCount || 1}
+                  </p>
+                  <p className="mt-1 text-[11px] text-gray-300">
+                    {isArabic ? 'مصدر التحليل' : 'Inference source'}: {courseFileResult.inferredCourse.source || 'rules'}
+                  </p>
+                </div>
+              )}
+
+              {courseFileResult.llm?.enabled && (
+                <div className="rounded-md border border-sky-400/30 bg-gray-900 p-2">
+                  <p className="font-semibold text-sky-300">
+                    {isArabic ? 'حالة النموذج الذكي (Qwen/Ollama)' : 'Smart model status (Qwen/Ollama)'}
+                  </p>
+                  {courseFileResult.llm.warning ? (
+                    <p className="mt-1 text-xs text-amber-300">
+                      {isArabic
+                        ? `النموذج غير متاح حاليًا، تم استخدام التحليل الاحتياطي. السبب: ${courseFileResult.llm.warning}`
+                        : `LLM is currently unavailable. Fallback extraction was used. Reason: ${courseFileResult.llm.warning}`}
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-xs text-emerald-300">
+                      {isArabic
+                        ? `التحليل الذكي نشط عبر النموذج: ${courseFileResult.llm.model || 'Qwen'}`
+                        : `Smart extraction is active using model: ${courseFileResult.llm.model || 'Qwen'}`}
+                    </p>
+                  )}
+                </div>
+              )}
 
               <div className="rounded-md border border-sky-400/30 bg-gray-900 p-2">
                 <p className="font-semibold text-sky-300">{isArabic ? 'المهارات المستخرجة من الملف' : 'Skills extracted from file'}</p>

@@ -1,5 +1,5 @@
 import { buildExternalMarketComparison } from "./externalMarketSources.js";
-import { extractSkillsFromText } from "./courseFileParser.js";
+import { extractSkillSignalsFromText } from "./courseFileParser.js";
 
 const DEFAULT_RESOURCE_CATALOG = {
   "API Design": [
@@ -92,6 +92,10 @@ const DEFAULT_RESOURCE_CATALOG = {
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(value, max));
+}
+
+function unique(items) {
+  return Array.from(new Set((items || []).filter(Boolean)));
 }
 
 function normalizeNumber(value, fallback = 0) {
@@ -226,6 +230,94 @@ function priorityLabel(gap) {
   if (gap >= 0.45) return "high";
   if (gap >= 0.25) return "medium";
   return "low";
+}
+
+function escapeRegex(value) {
+  return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function containsGroundedPhrase(text, phrase) {
+  const source = String(text || "").toLowerCase();
+  const target = String(phrase || "").toLowerCase().trim();
+  if (!target || target.length < 3) return false;
+  const pattern = new RegExp(`(^|[^a-z0-9])${escapeRegex(target)}([^a-z0-9]|$)`);
+  return pattern.test(source);
+}
+
+const COURSE_PROFILE_KEYWORDS = [
+  {
+    name: "Database Systems",
+    keywords: ["database", "sql", "normalization", "er diagram", "transactions", "indexing", "join"],
+  },
+  {
+    name: "Computer Networks",
+    keywords: ["network", "tcp", "udp", "routing", "switching", "dns", "osi"],
+  },
+  {
+    name: "Operating Systems",
+    keywords: ["operating system", "process", "thread", "scheduling", "memory management", "kernel"],
+  },
+  {
+    name: "Machine Learning",
+    keywords: ["machine learning", "model", "classification", "regression", "training", "evaluation"],
+  },
+  {
+    name: "Cybersecurity",
+    keywords: ["security", "threat", "vulnerability", "authentication", "authorization", "penetration"],
+  },
+  {
+    name: "Cloud Computing",
+    keywords: ["cloud", "aws", "azure", "gcp", "kubernetes", "deployment", "devops"],
+  },
+  {
+    name: "Embedded Systems",
+    keywords: ["embedded", "firmware", "microcontroller", "arduino", "stm32", "sensor"],
+  },
+  {
+    name: "Software Engineering",
+    keywords: ["software engineering", "requirements", "uml", "testing", "agile", "sdlc"],
+  },
+];
+
+function inferCourseProfile({ text, extractedSkills = [] }) {
+  const normalized = String(text || "").toLowerCase();
+
+  const scoredProfiles = COURSE_PROFILE_KEYWORDS.map((profile) => {
+    const keywordHits = profile.keywords.reduce((count, keyword) => {
+      const pattern = new RegExp(`(^|[^a-z0-9])${keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`, "g");
+      const matches = normalized.match(pattern);
+      return count + (matches ? matches.length : 0);
+    }, 0);
+
+    const skillHits = extractedSkills.reduce((count, skill) => {
+      const skillText = String(skill || "").toLowerCase();
+      return profile.keywords.some((keyword) => skillText.includes(keyword)) ? count + 1 : count;
+    }, 0);
+
+    const score = keywordHits + (skillHits * 2);
+    return {
+      name: profile.name,
+      score,
+      keywordHits,
+      skillHits,
+    };
+  }).sort((a, b) => b.score - a.score);
+
+  const best = scoredProfiles[0] || { name: "General Technical Course", score: 0, keywordHits: 0, skillHits: 0 };
+  const confidence = Math.max(0, Math.min(100, Math.round((best.score / 10) * 100)));
+
+  return {
+    inferredTitle: best.name,
+    confidencePercent: confidence,
+    signals: {
+      keywordHits: best.keywordHits,
+      skillHits: best.skillHits,
+    },
+    alternatives: scoredProfiles.slice(1, 4).map((item) => ({
+      title: item.name,
+      score: item.score,
+    })),
+  };
 }
 
 export function analyzeSkillGap(payload = {}) {
@@ -376,22 +468,54 @@ export function analyzeRoadmapSelection(payload = {}) {
 }
 
 export function analyzeCourseFileContent(payload = {}) {
-  const fileText = String(payload.fileText || "");
+  const fileTexts = Array.isArray(payload.fileTexts) ? payload.fileTexts.map((item) => String(item || "")) : [];
+  const fileText = fileTexts.length ? fileTexts.join(" ") : String(payload.fileText || "");
   const courseName = String(payload.courseName || payload.title || "Unnamed Course");
   const courseCode = String(payload.courseCode || payload.code || "");
   const major = String(payload.major || "");
   const marketRequirements = Array.isArray(payload.marketRequirements) ? payload.marketRequirements : [];
 
-  const extractedSkills = extractSkillsFromText(fileText);
+  const llmExtraction = payload.llmExtraction && typeof payload.llmExtraction === "object" ? payload.llmExtraction : null;
+  const rawSkillSignals = extractSkillSignalsFromText(fileText);
+  const externalComparison = buildExternalMarketComparison({
+    major,
+    category: payload.category || "",
+    targetRole: courseName,
+    fallbackSkills: rawSkillSignals.map((item) => item.skill),
+  });
+
+  const benchmarkSet = new Set((externalComparison.benchmarkSkills || []).map((item) => String(item).toLowerCase()));
+  const filteredSignals = rawSkillSignals
+    .filter((item) => item.hits >= 2 || benchmarkSet.has(String(item.skill).toLowerCase()))
+    .slice(0, 14);
+
+  const fallbackSignals = rawSkillSignals.slice(0, 8);
+  const finalSignals = filteredSignals.length ? filteredSignals : fallbackSignals;
+  const llmSkills = Array.isArray(llmExtraction?.skills)
+    ? llmExtraction.skills.map((item) => String(item || "").trim()).filter(Boolean)
+    : [];
+  const groundedLlmSkills = llmSkills.filter((skill) => {
+    if (containsGroundedPhrase(fileText, skill)) return true;
+    return finalSignals.some((signal) => String(signal.skill).toLowerCase() === String(skill).toLowerCase());
+  });
+
+  const extractedSkills = unique([...finalSignals.map((item) => item.skill), ...groundedLlmSkills]).slice(0, 16);
   const marketSkills = Array.from(new Set(marketRequirements.flatMap((item) => Array.isArray(item.requiredSkills) ? item.requiredSkills : [])));
   const matchedSkills = extractedSkills.filter((skill) => marketSkills.includes(skill));
   const missingSkills = marketSkills.filter((skill) => !extractedSkills.includes(skill));
 
-  const evidence = extractedSkills.map((skill) => ({
-    skill,
-    confidence: 0.65,
-    reason: "Extracted from course file keywords",
+  const evidence = finalSignals.map((item) => ({
+    skill: item.skill,
+    confidence: Math.min(0.95, Number((0.55 + (item.hits * 0.08)).toFixed(2))),
+    reason: `Matched keywords: ${(item.matchedKeywords || []).slice(0, 4).join(", ") || "course content"}`,
   }));
+  const llmEvidence = extractedSkills
+    .filter((skill) => !evidence.some((entry) => entry.skill === skill))
+    .map((skill) => ({
+      skill,
+      confidence: 0.68,
+      reason: "LLM extraction grounded by file content",
+    }));
 
   const directCoverage = marketSkills.length
     ? Math.round((matchedSkills.length / marketSkills.length) * 100)
@@ -402,12 +526,20 @@ export function analyzeCourseFileContent(payload = {}) {
     resources: (DEFAULT_RESOURCE_CATALOG[skill] || fallbackResourcesForSkill(skill)).slice(0, 3),
   }));
 
-  const externalComparison = buildExternalMarketComparison({
-    major,
-    category: payload.category || "",
-    targetRole: courseName,
-    fallbackSkills: extractedSkills,
-  });
+  const inferredCourse = inferCourseProfile({ text: fileText, extractedSkills });
+  const llmCourseTitle = String(llmExtraction?.inferredCourseTitle || "").trim();
+  const llmCourseConfidence = Number(llmExtraction?.confidencePercent || 0);
+  const resolvedInferredCourse = llmCourseTitle
+    ? {
+        ...inferredCourse,
+        inferredTitle: llmCourseTitle,
+        confidencePercent: Math.max(inferredCourse.confidencePercent || 0, Math.min(100, Math.round(llmCourseConfidence || 0))),
+        source: "hybrid-llm",
+      }
+    : {
+        ...inferredCourse,
+        source: "rules",
+      };
 
   return {
     course: {
@@ -415,8 +547,10 @@ export function analyzeCourseFileContent(payload = {}) {
       title: courseName,
       major,
     },
+    inferredCourse: resolvedInferredCourse,
+    analyzedFilesCount: fileTexts.length || (payload.sourceFiles ? payload.sourceFiles.length : 1),
     extractedSkills,
-    evidence,
+    evidence: [...evidence, ...llmEvidence],
     matchedSkills,
     missingSkills,
     directCoverage,
@@ -425,5 +559,15 @@ export function analyzeCourseFileContent(payload = {}) {
       sources: externalComparison.sourceDetails,
     },
     suggestedResources,
+    sourceFiles: Array.isArray(payload.sourceFiles) ? payload.sourceFiles : [],
+    llmExtraction: llmExtraction
+      ? {
+          inferredCourseTitle: llmCourseTitle || null,
+          confidencePercent: llmCourseConfidence || null,
+          topics: Array.isArray(llmExtraction.topics) ? llmExtraction.topics : [],
+          rawSkills: llmSkills,
+          groundedSkills: groundedLlmSkills,
+        }
+      : null,
   };
 }
