@@ -1487,18 +1487,15 @@ function RoadMap() {
                               )}
                             </div>
                           </div>
-                          <div className="flex-1 rounded-lg border border-masari-accent/50 bg-masari-primary/10 p-3">
-                            <p className="font-semibold text-white">{selectedJob.title}</p>
-                            <p className="mt-1 text-xs text-gray-300">Career Goal</p>
-                          </div>
                         </div>
-                      </div>
-                      <div className="flex-1 rounded-lg border border-masari-accent/50 bg-masari-primary/10 p-3">
-                        <p className="font-semibold text-white">{selectedJob.title}</p>
-                        <p className="mt-1 text-xs text-gray-300">{t('roadmap.careerGoal')}</p>
-                      </div>
-                    </>
-                  )}
+                      )
+                    })}
+
+                    <div className="flex-1 rounded-lg border border-masari-accent/50 bg-masari-primary/10 p-3">
+                      <p className="font-semibold text-white">{selectedJob.title}</p>
+                      <p className="mt-1 text-xs text-gray-300">{t('roadmap.careerGoal')}</p>
+                    </div>
+                  </div>
 
                   <div className="mt-4 rounded-xl border border-masari-accent bg-gray-900 p-3">
                     <p className="font-semibold text-white">{t('roadmap.recommendedLearning')}</p>
