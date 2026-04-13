@@ -47,6 +47,20 @@ const FALLBACK_SKILLS = [
   "Critical Thinking", "Team Collaboration",
 ];
 
+// --- PROBLEM 2 FIX: In-memory store for background LLM job results ---
+// Stores completed Ollama results keyed by jobId for optional polling.
+// Auto-evicts entries older than 10 minutes to prevent memory leaks.
+const backgroundResults = new Map();
+const BG_RESULT_TTL_MS = 10 * 60 * 1000;
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, entry] of backgroundResults) {
+    if (now - (entry.completedAt || 0) > BG_RESULT_TTL_MS) {
+      backgroundResults.delete(key);
+    }
+  }
+}, 60_000);
+
 app.use(cors());
 app.use(express.json({ limit: "1mb" }));
 
@@ -254,15 +268,19 @@ app.post("/api/ai/analyze-course-file", upload.single("file"), async (req, res) 
       return res.status(400).json({ ok: false, error: "Course file is required" });
     }
 
-    // Read the file from disk into a buffer on-demand, not held in RAM by multer
+    // ── PHASE A: FAST SYNCHRONOUS WORK (runs in < 500ms) ─────────────
+
+    // A1: Read file from disk into buffer (fast I/O)
     const fileBuffer = fs.readFileSync(uploadedPath);
 
+    // A2: Extract raw text via pdf-parse / mammoth (fast, < 200ms)
     const fileText = await extractTextFromCourseFile({
       buffer: fileBuffer,
       mimetype: req.file.mimetype,
       originalname: req.file.originalname,
     });
 
+    // A3: Parse market requirements from request body (fast JSON parse)
     let parsedMarketRequirements = [];
     try {
       parsedMarketRequirements = req.body?.marketRequirements ? JSON.parse(req.body.marketRequirements) : [];
@@ -270,34 +288,17 @@ app.post("/api/ai/analyze-course-file", upload.single("file"), async (req, res) 
       parsedMarketRequirements = [];
     }
 
-    const useLlmExtraction = toBoolean(req.body?.useLlmExtraction, true);
-    let llmExtraction = null;
-    let llmWarning = "";
-    let usedFallback = false;
+    // A4: Keyword-based skill extraction (instant, no LLM)
+    const keywordSkills = extractSkillsFromText(fileText);
+    const immediateLlmExtraction = {
+      inferredCourseTitle: req.body?.courseName || req.file.originalname || "",
+      confidencePercent: 0,
+      skills: keywordSkills.length > 0 ? keywordSkills : FALLBACK_SKILLS,
+      topics: [],
+      evidence: [],
+    };
 
-    if (useLlmExtraction) {
-      try {
-        llmExtraction = await extractCourseInsightsWithOllama({
-          text: fileText,
-          major: req.body?.major,
-          category: req.body?.category,
-          courseName: req.body?.courseName,
-        });
-      } catch (error) {
-        llmWarning = error instanceof Error ? error.message : "Failed to run LLM extraction";
-        // FALLBACK: extract skills from raw text via keyword matching
-        const keywordSkills = extractSkillsFromText(fileText);
-        llmExtraction = {
-          inferredCourseTitle: req.body?.courseName || req.file.originalname || "",
-          confidencePercent: 0,
-          skills: keywordSkills.length > 0 ? keywordSkills : FALLBACK_SKILLS,
-          topics: [],
-          evidence: [],
-        };
-        usedFallback = true;
-      }
-    }
-
+    // A5: Run deterministic analysis engine with keyword skills
     const result = analyzeCourseFileContent({
       fileText,
       courseCode: req.body?.courseCode,
@@ -305,18 +306,30 @@ app.post("/api/ai/analyze-course-file", upload.single("file"), async (req, res) 
       major: req.body?.major,
       category: req.body?.category,
       marketRequirements: parsedMarketRequirements,
-      llmExtraction,
+      llmExtraction: immediateLlmExtraction,
     });
 
-    res.json({
+    // A6: Generate a unique job ID for background tracking
+    const jobId = crypto.randomBytes(8).toString("hex");
+    const useLlmExtraction = toBoolean(req.body?.useLlmExtraction, true);
+
+    // ── PHASE B: IMMEDIATE RESPONSE (HTTP 202 Accepted) ──────────────
+    // The frontend receives usable data within milliseconds.
+    // The LLM result will be available via jobId if polling is added later.
+    res.status(202).json({
       ok: true,
+      async: true,
+      jobId,
       result: {
         ...result,
         llm: {
           enabled: useLlmExtraction,
           model: useLlmExtraction ? OLLAMA_MODEL : null,
-          warning: llmWarning || null,
-          usedFallback,
+          warning: useLlmExtraction
+            ? "LLM processing in background. Keyword-based extraction used for immediate response."
+            : null,
+          usedFallback: true,
+          jobId,
         },
         file: {
           originalname: req.file.originalname,
@@ -325,15 +338,53 @@ app.post("/api/ai/analyze-course-file", upload.single("file"), async (req, res) 
         },
       },
     });
+
+    // ── PHASE C: FIRE-AND-FORGET BACKGROUND LLM PROCESSING ───────────
+    // This detached promise does NOT block the HTTP response or event loop.
+    // File cleanup is deferred to .finally() so the file persists during processing.
+    if (useLlmExtraction) {
+      const bgContext = {
+        text: fileText,
+        major: req.body?.major,
+        category: req.body?.category,
+        courseName: req.body?.courseName,
+      };
+
+      extractCourseInsightsWithOllama(bgContext)
+        .then((ollamaResult) => {
+          backgroundResults.set(jobId, {
+            status: "done",
+            data: ollamaResult,
+            completedAt: Date.now(),
+          });
+          console.log(`[bg-llm] Job ${jobId} completed successfully. Extracted ${ollamaResult.skills?.length || 0} skills.`);
+        })
+        .catch((error) => {
+          backgroundResults.set(jobId, {
+            status: "error",
+            error: error instanceof Error ? error.message : "Unknown LLM error",
+            completedAt: Date.now(),
+          });
+          console.error(`[bg-llm] Job ${jobId} failed silently:`, error.message || error);
+        })
+        .finally(() => {
+          // DEFERRED CLEANUP: file stays on disk until Ollama is done
+          safeUnlink(uploadedPath);
+        });
+    } else {
+      // No background LLM requested, clean up immediately
+      safeUnlink(uploadedPath);
+    }
+
   } catch (error) {
+    // Early failure (file read, text extraction, etc.) - clean up and respond
+    safeUnlink(uploadedPath);
     res.status(400).json({
       ok: false,
       error: error instanceof Error ? error.message : "Unexpected course file analysis error",
     });
-  } finally {
-    // BULLETPROOF CLEANUP: delete temp file no matter what happened
-    safeUnlink(uploadedPath);
   }
+  // NOTE: No finally block - cleanup is managed by Phase C (.finally) or catch block
 });
 
 app.post("/api/ai/analyze-course-files-batch", upload.array("files", 20), async (req, res) => {
