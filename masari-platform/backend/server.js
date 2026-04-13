@@ -1,14 +1,51 @@
 import express from "express";
 import cors from "cors";
 import multer from "multer";
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
 import { analyzeCourseFileContent, analyzeRoadmapSelection, analyzeSkillGap } from "./analysisEngine.js";
-import { extractTextFromCourseFile } from "./courseFileParser.js";
+import { extractTextFromCourseFile, extractSkillsFromText } from "./courseFileParser.js";
 
 const app = express();
 const PORT = Number(process.env.AI_BACKEND_PORT || 8787);
 const OLLAMA_URL = process.env.OLLAMA_URL || "http://127.0.0.1:11434/api/generate";
 const OLLAMA_MODEL = process.env.OLLAMA_MODEL || "qwen3:8b";
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
+
+// --- PROBLEM 1 FIX: Disk-based upload to prevent V8 Heap exhaustion ---
+const UPLOAD_DIR = path.resolve("tmp", "masari-uploads");
+if (!fs.existsSync(UPLOAD_DIR)) {
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+}
+
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, UPLOAD_DIR),
+  filename: (_req, file, cb) => {
+    const uniqueHex = crypto.randomBytes(12).toString("hex");
+    const safeExt = path.extname(file.originalname || "").toLowerCase() || ".bin";
+    cb(null, `${Date.now()}-${uniqueHex}${safeExt}`);
+  },
+});
+
+const upload = multer({ storage, limits: { fileSize: 20 * 1024 * 1024 } });
+
+// Guaranteed file cleanup utility
+function safeUnlink(filePath) {
+  if (!filePath) return;
+  try {
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
+  } catch (err) {
+    console.error(`[cleanup] Failed to delete temp file ${filePath}:`, err.message);
+  }
+}
+
+// Fallback skills when Ollama is unreachable or crashes
+const FALLBACK_SKILLS = [
+  "Problem Solving", "Communication", "Documentation",
+  "Critical Thinking", "Team Collaboration",
+];
 
 app.use(cors());
 app.use(express.json({ limit: "1mb" }));
@@ -211,13 +248,17 @@ app.post("/api/ai/roadmap-analysis", async (req, res) => {
 });
 
 app.post("/api/ai/analyze-course-file", upload.single("file"), async (req, res) => {
+  const uploadedPath = req.file?.path || null;
   try {
     if (!req.file) {
       return res.status(400).json({ ok: false, error: "Course file is required" });
     }
 
+    // Read the file from disk into a buffer on-demand, not held in RAM by multer
+    const fileBuffer = fs.readFileSync(uploadedPath);
+
     const fileText = await extractTextFromCourseFile({
-      buffer: req.file.buffer,
+      buffer: fileBuffer,
       mimetype: req.file.mimetype,
       originalname: req.file.originalname,
     });
@@ -232,6 +273,7 @@ app.post("/api/ai/analyze-course-file", upload.single("file"), async (req, res) 
     const useLlmExtraction = toBoolean(req.body?.useLlmExtraction, true);
     let llmExtraction = null;
     let llmWarning = "";
+    let usedFallback = false;
 
     if (useLlmExtraction) {
       try {
@@ -243,6 +285,16 @@ app.post("/api/ai/analyze-course-file", upload.single("file"), async (req, res) 
         });
       } catch (error) {
         llmWarning = error instanceof Error ? error.message : "Failed to run LLM extraction";
+        // FALLBACK: extract skills from raw text via keyword matching
+        const keywordSkills = extractSkillsFromText(fileText);
+        llmExtraction = {
+          inferredCourseTitle: req.body?.courseName || req.file.originalname || "",
+          confidencePercent: 0,
+          skills: keywordSkills.length > 0 ? keywordSkills : FALLBACK_SKILLS,
+          topics: [],
+          evidence: [],
+        };
+        usedFallback = true;
       }
     }
 
@@ -264,6 +316,7 @@ app.post("/api/ai/analyze-course-file", upload.single("file"), async (req, res) 
           enabled: useLlmExtraction,
           model: useLlmExtraction ? OLLAMA_MODEL : null,
           warning: llmWarning || null,
+          usedFallback,
         },
         file: {
           originalname: req.file.originalname,
@@ -277,23 +330,31 @@ app.post("/api/ai/analyze-course-file", upload.single("file"), async (req, res) 
       ok: false,
       error: error instanceof Error ? error.message : "Unexpected course file analysis error",
     });
+  } finally {
+    // BULLETPROOF CLEANUP: delete temp file no matter what happened
+    safeUnlink(uploadedPath);
   }
 });
 
 app.post("/api/ai/analyze-course-files-batch", upload.array("files", 20), async (req, res) => {
+  const uploadedPaths = (Array.isArray(req.files) ? req.files : []).map((f) => f.path).filter(Boolean);
   try {
     const files = Array.isArray(req.files) ? req.files : [];
     if (!files.length) {
       return res.status(400).json({ ok: false, error: "At least one course file is required" });
     }
 
-    const extractedFileTexts = await Promise.all(files.map((file) => {
-      return extractTextFromCourseFile({
-        buffer: file.buffer,
+    // Read each file from disk into buffer sequentially to avoid RAM spikes
+    const extractedFileTexts = [];
+    for (const file of files) {
+      const fileBuffer = fs.readFileSync(file.path);
+      const text = await extractTextFromCourseFile({
+        buffer: fileBuffer,
         mimetype: file.mimetype,
         originalname: file.originalname,
       });
-    }));
+      extractedFileTexts.push(text);
+    }
 
     let parsedMarketRequirements = [];
     try {
@@ -305,6 +366,7 @@ app.post("/api/ai/analyze-course-files-batch", upload.array("files", 20), async 
     const useLlmExtraction = toBoolean(req.body?.useLlmExtraction, true);
     let llmExtraction = null;
     let llmWarning = "";
+    let usedFallback = false;
 
     if (useLlmExtraction) {
       try {
@@ -316,6 +378,16 @@ app.post("/api/ai/analyze-course-files-batch", upload.array("files", 20), async 
         });
       } catch (error) {
         llmWarning = error instanceof Error ? error.message : "Failed to run LLM extraction";
+        // FALLBACK: extract skills from combined text via keyword matching
+        const keywordSkills = extractSkillsFromText(extractedFileTexts.join(" "));
+        llmExtraction = {
+          inferredCourseTitle: req.body?.courseName || "",
+          confidencePercent: 0,
+          skills: keywordSkills.length > 0 ? keywordSkills : FALLBACK_SKILLS,
+          topics: [],
+          evidence: [],
+        };
+        usedFallback = true;
       }
     }
 
@@ -343,6 +415,7 @@ app.post("/api/ai/analyze-course-files-batch", upload.array("files", 20), async 
           enabled: useLlmExtraction,
           model: useLlmExtraction ? OLLAMA_MODEL : null,
           warning: llmWarning || null,
+          usedFallback,
         },
       },
     });
@@ -351,6 +424,11 @@ app.post("/api/ai/analyze-course-files-batch", upload.array("files", 20), async 
       ok: false,
       error: error instanceof Error ? error.message : "Unexpected batch course file analysis error",
     });
+  } finally {
+    // BULLETPROOF CLEANUP: delete ALL temp files no matter what happened
+    for (const filePath of uploadedPaths) {
+      safeUnlink(filePath);
+    }
   }
 });
 
