@@ -6,6 +6,8 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { analyzeCourseFileContent, analyzeRoadmapSelection, analyzeSkillGap } from "./analysisEngine.js";
 import { extractTextFromCourseFile, extractSkillsFromText } from "./courseFileParser.js";
+import { getAllFields, getAllMajors, getFullRoadmapData, getRoadmapsForMajor } from "./sqliteRoadmapService.js";
+import { analyzeCurriculum } from "./curriculumAnalyzer.js";
 
 const app = express();
 const PORT = Number(process.env.AI_BACKEND_PORT || 8787);
@@ -480,6 +482,65 @@ app.post("/api/ai/analyze-course-files-batch", upload.array("files", 20), async 
     for (const filePath of uploadedPaths) {
       safeUnlink(filePath);
     }
+  }
+});
+
+app.get("/api/roadmaps/fields", (_req, res) => {
+  try {
+    const fields = getAllFields();
+    res.json({
+      ok: true,
+      fields,
+    });
+  } catch (error) {
+    res.status(500).json({
+      ok: false,
+      error: error instanceof Error ? error.message : 'Failed to fetch fields',
+    });
+  }
+});
+
+app.get("/api/roadmaps/majors", (_req, res) => {
+  try {
+    const majors = getAllMajors();
+    res.json({
+      ok: true,
+      majors,
+    });
+  } catch (error) {
+    res.status(500).json({
+      ok: false,
+      error: error instanceof Error ? error.message : 'Failed to fetch majors',
+    });
+  }
+});
+
+app.get("/api/roadmaps/major/:majorId/fields", (req, res) => {
+  try {
+    const { majorId } = req.params;
+    const roadmaps = getRoadmapsForMajor(majorId);
+    res.json({
+      ok: true,
+      roadmaps,
+    });
+  } catch (error) {
+    res.status(500).json({
+      ok: false,
+      error: error instanceof Error ? error.message : 'Failed to fetch roadmaps',
+    });
+  }
+});
+
+app.get("/api/roadmaps/field/:fieldId/major/:majorId", (req, res) => {
+  try {
+    const { fieldId, majorId } = req.params;
+    const result = analyzeCurriculum(Number(fieldId), Number(majorId));
+    res.json(result);
+  } catch (error) {
+    res.status(400).json({
+      ok: false,
+      error: error instanceof Error ? error.message : 'Failed to analyze curriculum',
+    });
   }
 });
 
