@@ -1,10 +1,35 @@
-# Masari Platform - Comprehensive Agent Instructions
+# Masari Platform - Agent Instructions
 
 AI-powered career roadmap platform for PSAU (Prince Sattam bin Abdulaziz University) students.
 
 **Last Updated:** April 17, 2026  
 **Current Branch:** main  
 **Node Version:** 24.14.1
+
+---
+
+## Recent Changes (April 17, 2026)
+
+**✅ Fixed: Blank Screen on Cached Results**
+- Backend now returns properly structured cached responses with `roadmap`, `curriculum`, `externals` wrappers
+- Frontend sets `phase='aiLoading'` BEFORE fetching to show loading state
+- Added `loadingMode` state to distinguish curriculum vs file upload flows
+
+**✅ Fixed: Only 10 Fields When Skipping Quiz**
+- Added `showAllFields` toggle button to display all 53 fields
+- Default: Shows top 10 fields with info message
+- Toggle: Shows all fields when clicked
+
+**✅ New: Semester Tree View**
+- Replaced flat course grid with semester-by-semester progression tree
+- Features: Collapsible semesters, color progression, curved connectors, responsive layout
+- Component: `src/components/SemesterTree.jsx`
+- Courses automatically grouped by semester field (1-8)
+
+**✅ Enhanced: Loading State**
+- `AILoadingState` now supports two modes: `curriculum` (4 steps) and `files` (3 steps)
+- Shows detailed progress with animated checklist
+- Different time estimates for each mode
 
 ---
 
@@ -76,10 +101,11 @@ masari-platform/
 ├── src/
 │   ├── components/
 │   │   ├── AICoachChat.jsx          # AI coaching chat interface
-│   │   ├── AILoadingState.jsx       # Loading indicator (animated steps)
+│   │   ├── AILoadingState.jsx       # Loading indicator (animated steps, mode-aware)
 │   │   ├── BrandLogo.jsx            # Masari brand logo
 │   │   ├── FileUpload.jsx           # Drag & drop file upload
-│   │   └── MajorRecommendation.jsx  # AI major recommendations
+│   │   ├── MajorRecommendation.jsx  # AI major recommendations
+│   │   └── SemesterTree.jsx         # Semester-by-semester roadmap tree view (NEW)
 │   ├── data/
 │   │   ├── careerData.js            # 53 career fields (static)
 │   │   └── jobs300.js               # Job market data
@@ -268,6 +294,71 @@ sudo apt install nodejs-dev
 # Then rebuild
 npm install better-sqlite3 --build-from-source
 ```
+
+### 7. Cached Response Structure (Critical!)
+
+**Problem:** Backend cache returns flat structure, but frontend expects nested structure.
+
+```javascript
+// ✅ CORRECT - Cache response must match AI-generated structure
+return res.json({
+  ok: true,
+  source: 'ai-cache',
+  data: {
+    roadmap: { field, major, ratings },      // MUST have this wrapper
+    curriculum: { totalCourses, courses },    // MUST have this wrapper
+    externals: { total, resources },          // MUST have this wrapper
+    recommendations: [...]
+  }
+})
+
+// ❌ WRONG - Will cause blank screen (missing wrappers)
+return res.json({
+  ok: true,
+  source: 'ai-cache',
+  data: {
+    gap_rating: 0.3,
+    courses: [...],   // Flat structure - frontend can't render!
+  }
+})
+```
+
+**Fix:** Always wrap cached data in `roadmap`, `curriculum`, `externals` structure. See `backend/server.js` lines 583-621.
+
+### 8. Loading State for AI-First Flow
+
+**Problem:** When loading cached results or generating AI roadmaps, users saw blank screens.
+
+**Solution:** Always set `phase='aiLoading'` BEFORE async operations:
+
+```javascript
+// ✅ CORRECT - Show loading state
+const loadPrecomputedRoadmap = async (majorName) => {
+  const majorOption = MAJOR_OPTIONS.find(m => m.value === majorName)
+  if (!majorOption?.inDatabase) {
+    setPhase('upload')  // Redirect if not in DB
+    return
+  }
+  
+  setLoadingMode('curriculum')  // Set mode: 'curriculum' or 'files'
+  setPhase('aiLoading')         // Show loading BEFORE fetch
+  
+  const analysis = await fetchCurriculumAnalysis(...)
+  setCurriculumData(analysis)
+  setPhase('roadmapView')
+}
+
+// ❌ WRONG - Missing loading state
+const loadPrecomputedRoadmap = async (majorName) => {
+  const analysis = await fetchCurriculumAnalysis(...)  // User sees blank!
+  setCurriculumData(analysis)
+  setPhase('roadmapView')
+}
+```
+
+**AILoadingState Component:** Supports two modes:
+- `mode="curriculum"` - For CS/CE majors (4 steps: cache check → load → analyze → generate)
+- `mode="files"` - For file uploads (3 steps: analyze → extract → generate)
 
 ---
 
@@ -792,6 +883,23 @@ const [aiRoadmap, setAiRoadmap] = useState(null)
 const [curriculumData, setCurriculumData] = useState(null)
 const [uploadedFiles, setUploadedFiles] = useState([])
 const [aiError, setAiError] = useState('')
+const [collapsedSemesters, setCollapsedSemesters] = useState([])  // For semester tree
+const [loadingMode, setLoadingMode] = useState('files')  // 'curriculum' or 'files'
+const [showAllFields, setShowAllFields] = useState(false)  // Show all 53 fields
+```
+
+**Key State Variables:**
+```javascript
+const [selectedField, setSelectedField] = useState(null)
+const [selectedMajor, setSelectedMajor] = useState('')
+const [userMajor, setUserMajor] = useState('')
+const [hasMajor, setHasMajor] = useState(false)
+const [showRecommendation, setShowRecommendation] = useState(false)
+const [aiGenerating, setAiGenerating] = useState(false)
+const [aiRoadmap, setAiRoadmap] = useState(null)
+const [curriculumData, setCurriculumData] = useState(null)
+const [uploadedFiles, setUploadedFiles] = useState([])
+const [aiError, setAiError] = useState('')
 ```
 
 **Critical Handlers:**
@@ -902,6 +1010,80 @@ const MAJOR_OPTIONS = [
   { value: 'Information Systems', label_en: 'Information Systems', label_ar: 'نظم المعلومات', inDatabase: false },
   { value: 'Other', label_en: 'Other (upload curriculum)', label_ar: 'أخرى (رفع المنهج)', inDatabase: false },
 ]
+```
+
+### Field Display Logic
+
+**Problem:** Users who skipped the quiz only saw 10 fields instead of all 53.
+
+**Solution:** Added `showAllFields` state and toggle button:
+
+```javascript
+// State
+const [showAllFields, setShowAllFields] = useState(false)
+
+// Computed
+const topFields = sortedFields.slice(0, 10)
+const displayedFields = quizResult || showAllFields ? sortedFields : topFields
+
+// UI: Toggle button in field selection header
+{!quizResult && sortedFields.length > 10 && (
+  <button onClick={() => setShowAllFields(!showAllFields)}>
+    {showAllFields ? 'Show Top 10' : 'Show All Fields'}
+  </button>
+)}
+
+// Render
+{displayedFields.map((field) => (...))}
+```
+
+**Behavior:**
+- **With quiz:** Shows all fields sorted by match percentage
+- **Without quiz (default):** Shows top 10 fields with info message
+- **Without quiz (toggle):** Shows all 53 fields when user clicks "Show All Fields"
+
+### Semester Tree Component
+
+**File:** `src/components/SemesterTree.jsx`
+
+**Purpose:** Display roadmap courses in a semester-by-semester progression tree with visual connectors.
+
+**Features:**
+- Courses grouped by semester (1-8)
+- Color progression by level (Foundation → Core → Intermediate → Advanced/Capstone)
+- Collapsible semesters (150ms fast animation)
+- Responsive layout:
+  - Desktop: 3-column course grid
+  - Tablet: 2-column grid
+  - Mobile: 1-column grid
+- Curved bezier connectors with dashed stroke between semesters
+- RTL support for Arabic
+
+**Usage:**
+```javascript
+<SemesterTree
+  courses={curriculumData?.curriculum.courses || aiRoadmap?.courses || []}
+  collapsedSemesters={collapsedSemesters}
+  onToggleSemester={handleToggleSemester}
+  onCourseClick={(course) => console.log('Course clicked:', course)}
+  isArabic={isArabic}
+  t={t}
+/>
+```
+
+**Color Levels:**
+```javascript
+// Semester 1-2: Foundation
+bg: 'bg-masari-primary/10', border: 'border-masari-primary/30'
+
+// Semester 3-4: Core Skills
+bg: 'bg-masari-primary/20', border: 'border-masari-primary/50'
+
+// Semester 5-6: Intermediate
+bg: 'bg-masari-primary/30', border: 'border-masari-primary/70'
+
+// Semester 7-8: Advanced/Capstone
+bg: 'bg-masari-primary/40', border: 'border-masari-primary/90'
 ```
 
 ### Quiz Category Mapping
@@ -1830,7 +2012,17 @@ curl -X POST http://localhost:8787/api/roadmaps/clear-cache \
 
 | File | Purpose | Lines | Critical Sections |
 |------|---------|-------|-------------------|
-| `backend/server.js` | All API routes | ~700 | Line 567-680 (AI-first route), Line 780+ (cache endpoints) |
+| `backend/server.js` | All API routes | ~855 | Line 580-621 (cached response structure), Line 567-680 (AI-first route) |
+| `backend/opencodeService.js` | AI generation | ~250 | Line 88-160 (generateRoadmapFromCurriculum) |
+| `backend/courseFileParser.js` | PDF/DOC parsing | ~200 | Line 96-105 (parsePdf v2 API) |
+| `backend/aiRoadmapCache.js` | SQLite caching | ~166 | All functions (getCachedRoadmap, saveRoadmapToCache) |
+| `backend/curriculumFileLoader.js` | Load CS/CE PDFs | ~50 | loadCurriculumForMajor |
+| `src/pages/RoadMap.jsx` | Main user flow | ~960 | Line 316-340 (loadPrecomputedRoadmap + loading), Line 860+ (SemesterTree) |
+| `src/components/SemesterTree.jsx` | Semester tree view | ~197 | NEW - Course grouping, collapsible semesters |
+| `src/components/AILoadingState.jsx` | Loading indicator | ~99 | Mode-aware loading (curriculum/files) |
+| `src/services/roadmapDataService.js` | API client | ~51 | fetchCurriculumAnalysis (line 30+) |
+| `src/services/aiRoadmapService.js` | AI service | ~60 | generateAIRoadmap, cache functions |
+| `src/hooks/useLanguage.jsx` | Translations | ~200 | translations object (en/ar) |
 | `backend/opencodeService.js` | AI generation | ~250 | Line 88-160 (generateRoadmapFromCurriculum), Line 162-175 (generateRoadmapForMajorWithAI) |
 | `backend/courseFileParser.js` | PDF/DOC parsing | ~200 | Line 96-105 (parsePdf), Line 176-185 (validation) |
 | `backend/aiRoadmapCache.js` | SQLite caching | ~150 | All functions (getCachedRoadmap, saveRoadmapToCache, clearRoadmapCache) |
