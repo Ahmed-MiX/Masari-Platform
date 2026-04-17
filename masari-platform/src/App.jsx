@@ -19,8 +19,8 @@ import { LanguageProvider, useLanguage } from "./hooks/useLanguage.jsx";
 import BrandLogo from './components/BrandLogo'
 
 const navItems = [
-  { to: "/dashboard", labelKey: "nav.dashboard" },
-  { to: "/craft-roadmap", labelKey: "nav.craftRoadmap" },
+  { to: "/dashboard", labelKey: "nav.dashboard", icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" },
+  { to: "/craft-roadmap", labelKey: "nav.craftRoadmap", icon: "M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" },
 ];
 
 function RequireAuth({ children }) {
@@ -33,34 +33,39 @@ function AppShell() {
 
   return (
     <Router>
-    <div dir={isArabic ? "rtl" : "ltr"} className="min-h-screen bg-masari-deep text-masari-light">
-      <header className="sticky top-0 z-40 border-b border-masari-accent bg-masari-deep/90 backdrop-blur">
-          <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-2 px-4 py-3 md:px-8">
-            <BrandLogo compact withSubtitle={false} className="me-1" to="/home" />
+    <div dir={isArabic ? "rtl" : "ltr"} className="min-h-screen bg-masari-deep">
+      <header className="sticky top-0 z-40 border-b border-masari-border bg-white/80 backdrop-blur-xl">
+          <div className="mx-auto flex w-full max-w-7xl items-center gap-1 px-4 py-2.5 md:px-8">
+            <BrandLogo compact withSubtitle={false} className="me-4" to="/home" />
 
-            {navItems.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  `rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
-                    isActive
-                      ? "bg-masari-primary text-white"
-                      : "text-masari-light hover:bg-slate-50 hover:text-masari-light"
-                  }`
-                }
-              >
-                {t(item.labelKey)}
-              </NavLink>
-            ))}
+            <nav className="flex items-center gap-1">
+              {navItems.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) =>
+                    `group inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all duration-200 ${
+                      isActive
+                        ? "bg-masari-primary text-white shadow-md shadow-masari-primary/20"
+                        : "text-slate-600 hover:bg-masari-accent/40 hover:text-masari-primary"
+                    }`
+                  }
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+                    <path d={item.icon} />
+                  </svg>
+                  <span className="hidden sm:inline">{t(item.labelKey)}</span>
+                </NavLink>
+              ))}
+            </nav>
 
             <div className={`${isArabic ? 'mr-auto' : 'ml-auto'} flex items-center gap-2`}>
               <button
                 type="button"
                 onClick={toggleLanguage}
-                className="inline-flex items-center gap-2 rounded-lg border border-masari-accent px-3 py-1.5 text-sm font-semibold text-masari-light transition hover:border-masari-primary hover:text-masari-primary"
+                className="inline-flex items-center gap-2 rounded-xl border border-masari-border px-3 py-2 text-sm font-semibold text-slate-600 transition-all duration-200 hover:border-masari-primary hover:text-masari-primary hover:bg-masari-accent/20"
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <circle cx="12" cy="12" r="10"></circle>
                   <path d="M2 12h20"></path>
                   <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
@@ -75,9 +80,14 @@ function AppShell() {
                     logoutUser();
                     window.location.href = "/login";
                   }}
-                  className="rounded-lg border border-masari-accent px-3 py-1.5 text-sm font-semibold text-masari-light transition hover:border-masari-primary hover:text-masari-primary"
+                  className="inline-flex items-center gap-2 rounded-xl border border-masari-border px-3 py-2 text-sm font-semibold text-slate-600 transition-all duration-200 hover:border-red-300 hover:text-red-600 hover:bg-red-50"
                 >
-                  {t("app.logout")}
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                    <polyline points="16 17 21 12 16 7" />
+                    <line x1="21" y1="12" x2="9" y2="12" />
+                  </svg>
+                  <span className="hidden sm:inline">{t("app.logout")}</span>
                 </button>
               )}
             </div>
@@ -112,5 +122,3 @@ function App() {
 }
 
 export default App;
-
-

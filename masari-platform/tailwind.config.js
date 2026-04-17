@@ -5,35 +5,14 @@ export default {
     extend: {
       colors: {
         masari: {
-          deep: '#f4f6f9',
+          deep: '#f8fafb',
           primary: '#3c7974',
           secondary: '#6ac7bd',
           light: '#1e293b',
           accent: '#bbe3e7',
-        },
-        emerald: {
-          50: '#1e1e1e',
-          100: '#111827',
-          200: '#1f2937',
-          300: '#7c3aed',
-          400: '#8b5cf6',
-          500: '#a855f7',
-          600: '#9333ea',
-          700: '#7e22ce',
-          800: '#6d28d9',
-          900: '#e5e7eb',
-        },
-        teal: {
-          50: '#0f172a',
-          100: '#0d1020',
-          200: '#0b1228',
-          300: '#06b6d4',
-          400: '#22d3ee',
-          500: '#14b8a6',
-          600: '#0d9488',
-          700: '#0f766e',
-          800: '#115e59',
-          900: '#bef264',
+          surface: '#ffffff',
+          muted: '#64748b',
+          border: '#e2e8f0',
         },
       },
       fontFamily: {
@@ -49,13 +28,32 @@ export default {
           '0%': { opacity: '0', transform: 'translateY(18px)' },
           '100%': { opacity: '1', transform: 'translateY(0)' },
         },
+        shimmer: {
+          '0%': { backgroundPosition: '-200% 0' },
+          '100%': { backgroundPosition: '200% 0' },
+        },
+        slideIn: {
+          '0%': { opacity: '0', transform: 'translateX(-12px)' },
+          '100%': { opacity: '1', transform: 'translateX(0)' },
+        },
+        scaleIn: {
+          '0%': { opacity: '0', transform: 'scale(0.95)' },
+          '100%': { opacity: '1', transform: 'scale(1)' },
+        },
       },
       animation: {
         floaty: 'floaty 6s ease-in-out infinite',
         fadeUp: 'fadeUp 700ms ease-out both',
+        shimmer: 'shimmer 2s linear infinite',
+        slideIn: 'slideIn 400ms ease-out both',
+        scaleIn: 'scaleIn 350ms ease-out both',
+      },
+      boxShadow: {
+        'card': '0 1px 3px 0 rgba(60, 121, 116, 0.06), 0 1px 2px -1px rgba(60, 121, 116, 0.06)',
+        'card-hover': '0 10px 25px -5px rgba(60, 121, 116, 0.1), 0 8px 10px -6px rgba(60, 121, 116, 0.08)',
+        'elevated': '0 20px 40px -12px rgba(60, 121, 116, 0.15)',
       },
     },
   },
   plugins: [],
 }
-

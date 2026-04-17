@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&family=Sora:wght@500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -12,43 +12,127 @@
   }
 
   body {
-    @apply m-0 bg-masari-deep font-body text-masari-light antialiased;
-    background-image: linear-gradient(180deg, #f4f6f9 0%, #e2e8f0 100%);
+    @apply m-0 bg-masari-deep font-body text-slate-800 antialiased;
   }
 
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6 {
-    @apply font-display text-masari-light tracking-tight;
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-display text-slate-900 tracking-tight;
   }
 
-  p,
-  span,
-  label,
-  button,
-  input,
-  select,
-  textarea {
-    @apply text-masari-light;
+  p, span, label, button, input, select, textarea {
+    @apply text-slate-700;
   }
 
-  small,
-  .muted,
-  .text-muted {
+  small, .muted, .text-muted {
     @apply text-slate-500;
   }
 
   a {
-    @apply text-masari-secondary hover:text-masari-primary underline-offset-2;
+    @apply text-masari-primary hover:text-masari-secondary underline-offset-2 transition-colors;
   }
 
   * {
-    @apply box-border text-masari-light font-body;
+    @apply box-border font-body;
     font-family: 'Inter', 'Manrope', 'system-ui', sans-serif;
   }
 
+  /* Smooth scrolling */
+  html {
+    scroll-behavior: smooth;
+  }
 
+  /* Better focus outlines */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-masari-primary;
+  }
+}
+
+@layer components {
+  /* Reusable card styles */
+  .masari-card {
+    @apply rounded-2xl border border-masari-border bg-white shadow-card transition-all duration-300;
+  }
+  .masari-card:hover {
+    @apply shadow-card-hover border-masari-accent;
+  }
+
+  /* Primary button */
+  .masari-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-masari-primary px-6 py-3 text-sm font-bold text-white shadow-md shadow-masari-primary/20 transition-all duration-200;
+  }
+  .masari-btn-primary:hover {
+    @apply bg-[#2d5f5b] shadow-lg shadow-masari-primary/30 -translate-y-0.5;
+  }
+  .masari-btn-primary:active {
+    @apply translate-y-0 shadow-md;
+  }
+
+  /* Secondary/outline button */
+  .masari-btn-outline {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border-2 border-masari-primary px-6 py-3 text-sm font-bold text-masari-primary transition-all duration-200;
+  }
+  .masari-btn-outline:hover {
+    @apply bg-masari-primary text-white -translate-y-0.5;
+  }
+
+  /* Info chip/badge */
+  .masari-chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-masari-accent bg-masari-accent/30 px-3 py-1.5 text-xs font-semibold text-masari-primary;
+  }
+
+  /* Section heading */
+  .masari-section-title {
+    @apply font-display text-2xl font-bold text-slate-900 md:text-3xl;
+  }
+
+  /* Subtle gradient backgrounds for sections */
+  .masari-gradient-hero {
+    background: linear-gradient(135deg, #f0fdf9 0%, #ecfeff 50%, #f0f9ff 100%);
+  }
+  .masari-gradient-surface {
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafb 100%);
+  }
+
+  /* Animated gradient border effect */
+  .masari-glow {
+    position: relative;
+  }
+  .masari-glow::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    background: linear-gradient(135deg, #3c7974, #6ac7bd, #bbe3e7, #3c7974);
+    background-size: 300% 300%;
+    animation: shimmer 4s ease-in-out infinite;
+    z-index: -1;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .masari-glow:hover::before {
+    opacity: 1;
+  }
+
+  /* Progress bar */
+  .masari-progress {
+    @apply h-2.5 w-full overflow-hidden rounded-full bg-slate-100;
+  }
+  .masari-progress-bar {
+    @apply h-full rounded-full bg-gradient-to-r from-masari-primary to-masari-secondary transition-all duration-700 ease-out;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
 }
