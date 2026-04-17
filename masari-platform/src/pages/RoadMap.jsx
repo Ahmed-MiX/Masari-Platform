@@ -5,6 +5,85 @@ import { getCurrentUser } from '../services/auth'
 import { guestDataService } from '../services/guestDataService'
 import { fetchFields, fetchMajors, fetchRoadmapsForMajor, fetchCurriculumAnalysis } from '../services/roadmapDataService'
 
+// Quiz category mapping for each field
+const fieldToCategory = {
+  // Hardware/Computer Engineering (B)
+  'Hardware Design Engineer': 'B',
+  'Computer Architect': 'B',
+  'Digital Logic Design Engineer': 'B',
+  'FPGA/ASIC Developer': 'B',
+  'Embedded Systems Engineer': 'B',
+  'Firmware Engineer': 'B',
+  'Microcontroller Programmer': 'B',
+  'Systems Integration Engineer': 'B',
+  'Robotics Engineer': 'B',
+  'Automation Engineer': 'B',
+  'Control Systems Engineer': 'B',
+  'Industrial Network Engineer': 'B',
+  'VLSI Design Engineer': 'B',
+  'Integrated Circuit (IC) Designer': 'B',
+  'Electronic Design Engineer': 'B',
+  'Network Architect': 'B',
+  'Telecommunications Engineer': 'B',
+  'Network Infrastructure Engineer': 'B',
+  'IoT Solutions Engineer': 'B',
+  'Sensor Network Developer': 'B',
+  
+  // Software Engineering (C)
+  'Software Engineer / Developer': 'C',
+  'Web Developer (Front-End, Back-End, Full-Stack)': 'C',
+  'Mobile App Developer (iOS / Android)': 'C',
+  'Application Programmer': 'C',
+  'Database Administrator (DBA)': 'C',
+  'Data Engineer': 'C',
+  'Search Engine / Information Retrieval Developer': 'C',
+  'Systems Administrator': 'C',
+  'Systems Programmer': 'C',
+  'IT Operations Manager': 'C',
+  'Distributed Systems Engineer': 'C',
+  'High-Performance Computing (HPC) Engineer': 'C',
+  'Simulation and Modeling Engineer': 'C',
+  'Network Engineer': 'C',
+  'Network Administrator': 'C',
+  'Project Manager (IT/Software)': 'C',
+  'Quality Assurance (QA) Engineer': 'C',
+  
+  // AI/Data Science (D)
+  'Artificial Intelligence Engineer': 'D',
+  'Machine Learning Engineer': 'D',
+  'NLP Scientist / Engineer': 'D',
+  'Data Scientist': 'D',
+  'Computer Vision Engineer': 'D',
+  'Image Processing Specialist': 'D',
+  'Multimedia Developer': 'D',
+  
+  // Cybersecurity (E)
+  'Cyber Security Analyst': 'E',
+  'Digital Forensics Investigator': 'E',
+  'Information Security Specialist': 'E',
+  'Disaster Recovery Specialist': 'E',
+  'Penetration Tester': 'E',
+  'Network Security Engineer': 'E',
+  'Security Systems Integrator': 'E',
+}
+
+// Quiz category weights (which categories are similar)
+const quizCategoryWeights = {
+  'B': { 'B': 1, 'C': 0.5, 'E': 0.4 },
+  'C': { 'C': 1, 'B': 0.5, 'D': 0.6, 'E': 0.5 },
+  'D': { 'D': 1, 'C': 0.7, 'B': 0.4 },
+  'E': { 'E': 1, 'C': 0.5, 'B': 0.4 },
+}
+
+// Answer to category mapping
+const answerToCategory = {
+  'A': 'UX/Design',
+  'B': 'Hardware',
+  'C': 'Software',
+  'D': 'AI/Data',
+  'E': 'Cybersecurity',
+}
+
 function RoadMap() {
   const navigate = useNavigate()
   const { t, isArabic } = useLanguage()
@@ -19,6 +98,28 @@ function RoadMap() {
   const [curriculumData, setCurriculumData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
+  // Quiz state
+  const [phase, setPhase] = useState('askKnown')
+  const [quizStep, setQuizStep] = useState(0)
+  const [quizAnswers, setQuizAnswers] = useState({})
+  const [quizSelectedOption, setQuizSelectedOption] = useState('')
+  const [quizResult, setQuizResult] = useState('')
+  const [sortBy, setSortBy] = useState('overall')
+
+  // Get questions from translations
+  const questions = useMemo(() => {
+    return Array.from({ length: 20 }, (_, i) => ({
+      text: t(`quiz.q${i + 1}`),
+      options: {
+        A: t(`quiz.q${i + 1}a`),
+        B: t(`quiz.q${i + 1}b`),
+        C: t(`quiz.q${i + 1}c`),
+        D: t(`quiz.q${i + 1}d`),
+        E: t(`quiz.q${i + 1}e`),
+      }
+    }))
+  }, [t])
 
   const userProfile = {
     major: authUser?.profile?.major || guestData?.profile?.major || '',
@@ -79,6 +180,76 @@ function RoadMap() {
     setCurriculumData(null)
   }
 
+  const handleBackToMajor = () => {
+    setSelectedMajor('')
+    setRoadmaps([])
+    setPhase('askKnown')
+    setQuizStep(0)
+    setQuizAnswers({})
+    setQuizSelectedOption('')
+    setQuizResult('')
+  }
+
+  // Submit quiz answer
+  const submitQuiz = (step, option) => {
+    const newAnswers = { ...quizAnswers, [step]: option }
+    setQuizAnswers(newAnswers)
+
+    if (step + 1 >= questions.length) {
+      // Calculate dominant category
+      const computed = Object.entries(newAnswers).reduce((acc, [, value]) => {
+        acc[value] = (acc[value] || 0) + 1
+        return acc
+      }, {})
+      const maxOption = Object.entries(computed).sort((a, b) => b[1] - a[1])[0]
+      const category = maxOption ? maxOption[0] : 'C'
+      
+      setQuizResult(category)
+      guestDataService.saveQuizResult(category)
+      
+      setPhase('careerList')
+      setQuizStep(0)
+      setQuizSelectedOption('')
+      setSortBy('quiz')
+      return
+    }
+
+    setQuizStep(step + 1)
+    setQuizSelectedOption(newAnswers[step + 1] || '')
+  }
+
+  // Calculate field score based on quiz result and DB ratings
+  const calculateFieldScore = (roadmap) => {
+    const quizCategory = quizResult || guestData?.quiz?.result
+    
+    if (!quizCategory) {
+      // No quiz taken, use DB ratings only
+      return 0.5 * roadmap.alignment_rating + 0.5 * (1 - roadmap.gap_rating)
+    }
+
+    const fieldCategory = fieldToCategory[roadmap.field_name] || 'C'
+    const quizScore = quizCategoryWeights[quizCategory]?.[fieldCategory] ?? 0.3
+    const dbScore = 0.5 * roadmap.alignment_rating + 0.5 * (1 - roadmap.gap_rating)
+    
+    // Combined: 40% quiz + 60% DB
+    return 0.4 * quizScore + 0.6 * dbScore
+  }
+
+  // Sort roadmaps by score
+  const sortedRoadmaps = useMemo(() => {
+    if (!roadmaps.length) return []
+    
+    const scored = roadmaps.map(roadmap => ({
+      ...roadmap,
+      score: calculateFieldScore(roadmap),
+    }))
+    
+    return scored.sort((a, b) => b.score - a.score)
+  }, [roadmaps, quizResult])
+
+  // Show top 10 in career list
+  const topRoadmaps = sortedRoadmaps.slice(0, 10)
+
   const getGapLabel = (gapRating) => {
     if (gapRating < 0.33) return t('roadmap.lowGap')
     if (gapRating < 0.66) return t('roadmap.mediumGap')
@@ -100,6 +271,12 @@ function RoadMap() {
   const getAlignmentColor = (alignmentRating) => {
     if (alignmentRating > 0.66) return 'text-emerald-600 bg-emerald-50'
     if (alignmentRating > 0.33) return 'text-amber-600 bg-amber-50'
+    return 'text-rose-600 bg-rose-50'
+  }
+
+  const getScoreColor = (score) => {
+    if (score > 0.7) return 'text-emerald-600 bg-emerald-50'
+    if (score > 0.4) return 'text-amber-600 bg-amber-50'
     return 'text-rose-600 bg-rose-50'
   }
 
@@ -145,14 +322,17 @@ function RoadMap() {
         </div>
 
         {/* Major Selection */}
-        {!selectedField && (
+        {!selectedMajor && (
           <div className="animate-fadeUp [animation-delay:80ms] mb-8">
             <label className="block text-sm font-semibold text-slate-700 mb-2">
               {t('roadmap.selectMajor')}
             </label>
             <select
               value={selectedMajor}
-              onChange={(e) => setSelectedMajor(e.target.value)}
+              onChange={(e) => {
+                setSelectedMajor(e.target.value)
+                setPhase('askKnown')
+              }}
               className="w-full max-w-md rounded-xl border border-masari-border bg-white px-4 py-2.5 text-slate-900 focus:border-masari-primary focus:outline-none focus:ring-2 focus:ring-masari-primary/20"
             >
               <option value="">{isArabic ? 'اختر التخصص' : 'Select a major'}</option>
@@ -165,26 +345,188 @@ function RoadMap() {
           </div>
         )}
 
-        {/* Field List */}
-        {!selectedField && selectedMajor && roadmaps.length > 0 && (
+        {/* Ask Known */}
+        {selectedMajor && phase === 'askKnown' && (
+          <div className="animate-fadeUp [animation-delay:160ms] rounded-2xl border border-masari-border bg-white p-6 mb-6">
+            <h2 className="text-xl font-bold text-slate-900">{t('roadmap.askKnownQuestion')}</h2>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button
+                onClick={() => setPhase('fieldSelect')}
+                className="rounded-xl bg-masari-primary px-5 py-2 font-bold text-white hover:bg-masari-accent"
+              >
+                {t('roadmap.yes')}
+              </button>
+              <button
+                onClick={() => setPhase('quizOffer')}
+                className="rounded-xl border border-masari-accent px-5 py-2 font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                {t('roadmap.no')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Quiz Offer */}
+        {selectedMajor && phase === 'quizOffer' && (
+          <div className="animate-fadeUp [animation-delay:160ms] rounded-2xl border border-masari-border bg-white p-6 mb-6">
+            <h2 className="text-xl font-bold text-slate-900">{t('roadmap.quizOfferText')}</h2>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button
+                onClick={() => {
+                  setPhase('quiz')
+                  setQuizStep(0)
+                }}
+                className="rounded-xl bg-masari-primary px-5 py-2 font-bold text-white hover:bg-masari-accent"
+              >
+                {t('roadmap.yesStartQuiz')}
+              </button>
+              <button
+                onClick={() => setPhase('careerList')}
+                className="rounded-xl border border-masari-accent px-5 py-2 font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                {t('roadmap.noSkipQuiz')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Quiz */}
+        {selectedMajor && phase === 'quiz' && (
+          <div className="animate-fadeUp [animation-delay:160ms] rounded-2xl border border-masari-border bg-white p-6 mb-6">
+            <h2 className="text-xl font-bold text-slate-900 mb-2">{t('roadmap.quizTitle')}</h2>
+            <p className="text-slate-600 mb-4">{t('roadmap.questionOf', { current: quizStep + 1, total: questions.length })}</p>
+            
+            <p className="text-slate-800 font-medium">{questions[quizStep].text}</p>
+            
+            <div className="mt-4 grid gap-2 md:grid-cols-2">
+              {Object.entries(questions[quizStep].options).map(([key, value]) => (
+                <button
+                  key={key}
+                  onClick={() => setQuizSelectedOption(key)}
+                  className={`rounded-xl border px-4 py-3 text-left transition ${
+                    quizSelectedOption === key
+                      ? 'border-masari-primary bg-masari-primary/20 text-slate-900'
+                      : 'border-masari-accent bg-white text-slate-700 hover:border-masari-primary'
+                  }`}
+                >
+                  <span className="font-bold text-masari-primary">{key}.</span> {value}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-6 flex items-center gap-3">
+              <button
+                onClick={() => {
+                  if (quizStep === 0) {
+                    setPhase('quizOffer')
+                    return
+                  }
+                  const previous = quizStep - 1
+                  setQuizStep(previous)
+                  setQuizSelectedOption(quizAnswers[previous] || '')
+                }}
+                className="rounded-xl border border-masari-accent px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                {t('roadmap.back')}
+              </button>
+              <button
+                onClick={() => {
+                  if (!quizSelectedOption) return
+                  submitQuiz(quizStep, quizSelectedOption)
+                }}
+                disabled={!quizSelectedOption}
+                className="rounded-xl bg-masari-primary px-4 py-2 text-sm font-bold text-white disabled:opacity-50 hover:bg-masari-accent"
+              >
+                {quizStep === questions.length - 1 ? t('roadmap.submit') : t('roadmap.next')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Field Select */}
+        {selectedMajor && phase === 'fieldSelect' && (
+          <div className="animate-fadeUp [animation-delay:160ms] rounded-2xl border border-masari-border bg-white p-6 mb-6">
+            <h2 className="text-xl font-bold text-slate-900 mb-2">{t('roadmap.fieldQuestion')}</h2>
+            <p className="text-slate-600 mb-4">{t('roadmap.pickField')}</p>
+            
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {roadmaps.map((roadmap) => (
+                <button
+                  key={roadmap.id}
+                  onClick={() => {
+                    handleSelectField(roadmap)
+                    setPhase('careerList')
+                  }}
+                  className="rounded-xl border border-masari-accent bg-white px-4 py-3 text-left transition hover:border-masari-primary"
+                >
+                  <p className="font-semibold text-slate-900">{roadmap.field_name}</p>
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-5">
+              <button
+                onClick={() => setPhase('careerList')}
+                className="rounded-xl bg-masari-primary px-5 py-2 font-bold text-white hover:bg-masari-accent"
+              >
+                {t('roadmap.continueToCareers')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Career List */}
+        {selectedMajor && phase === 'careerList' && !selectedField && (
           <div className="animate-fadeUp [animation-delay:160ms]">
-            <h2 className="text-xl font-bold text-slate-900 mb-4">
-              {t('roadmap.selectField')}
-            </h2>
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {roadmaps.map((roadmap, index) => (
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <h2 className="text-xl font-bold text-slate-900">
+                {quizResult ? t('roadmap.closestCareers') : t('roadmap.selectField')}
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={handleBackToMajor}
+                  className="rounded-lg border border-masari-accent px-3 py-1 text-sm text-slate-700 hover:bg-slate-50"
+                >
+                  {t('roadmap.backToStepOne')}
+                </button>
+                <button
+                  onClick={() => setPhase('quizOffer')}
+                  className="rounded-lg border border-masari-accent px-3 py-1 text-sm text-slate-700 hover:bg-slate-50"
+                >
+                  {t('roadmap.retakeQuiz')}
+                </button>
+              </div>
+            </div>
+
+            {quizResult && (
+              <div className="mb-4 rounded-xl bg-masari-primary/10 p-3 text-sm">
+                <span className="font-semibold">{isArabic ? 'نتيجتك:' : 'Your result:'}</span> {answerToCategory[quizResult] || 'Mixed'}
+                <span className="mx-2">•</span>
+                <span className="font-semibold">{isArabic ? 'أفضل التطابقات:' : 'Top matches:'}</span>
+              </div>
+            )}
+
+            <div className="grid gap-4 md:grid-cols-2">
+              {topRoadmaps.map((roadmap, index) => (
                 <button
                   key={roadmap.id}
                   onClick={() => handleSelectField(roadmap)}
                   className="group masari-card p-5 cursor-pointer text-left transition-all duration-300 hover:-translate-y-1 hover:shadow-card-hover animate-fadeUp"
                   style={{ animationDelay: `${(index + 2) * 80}ms` }}
                 >
-                  <h3 className="font-bold text-slate-900 group-hover:text-masari-primary transition-colors">
-                    {roadmap.field_name}
-                  </h3>
-                  <p className="mt-2 text-sm text-slate-600 line-clamp-2">
-                    {roadmap.introduction}
-                  </p>
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <h3 className="font-bold text-slate-900 group-hover:text-masari-primary transition-colors">
+                        {roadmap.field_name}
+                      </h3>
+                      <p className="mt-2 text-sm text-slate-600 line-clamp-2">
+                        {roadmap.introduction}
+                      </p>
+                    </div>
+                    <div className={`ml-3 rounded-full px-3 py-1 text-sm font-bold ${getScoreColor(roadmap.score)}`}>
+                      {Math.round(roadmap.score * 100)}%
+                    </div>
+                  </div>
                   <div className="mt-3 flex gap-2">
                     <span className={`rounded-full px-2 py-1 text-xs font-semibold ${getGapColor(roadmap.gap_rating)}`}>
                       {getGapLabel(roadmap.gap_rating)}

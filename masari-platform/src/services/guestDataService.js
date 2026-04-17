@@ -212,4 +212,34 @@ export const guestDataService = {
     const data = this.getGuestData();
     return !!data?.selectedField;
   },
+
+  // Save quiz result (dominant category)
+  saveQuizResult(quizResult) {
+    const existingData = this.getGuestData() || {};
+    const updatedData = {
+      ...existingData,
+      quiz: {
+        ...existingData.quiz,
+        result: quizResult,
+        completedAt: new Date().toISOString(),
+      },
+    };
+    guestDataService.saveGuestData(updatedData);
+    return updatedData;
+  },
+
+  getQuizResult() {
+    const data = this.getGuestData();
+    return data?.quiz?.result || null;
+  },
+
+  clearQuizResult() {
+    const existingData = this.getGuestData() || {};
+    const updatedData = {
+      ...existingData,
+      quiz: null,
+    };
+    guestDataService.saveGuestData(updatedData);
+    return updatedData;
+  },
 };
