@@ -184,6 +184,44 @@ function getCareerResources(career, requiredSkills) {
   return combinedTitles.slice(0, 6)
 }
 
+function getSkillExplanation(skill, isArabic) {
+  const normalized = `${skill || ''}`.toLowerCase()
+
+  if (normalized.includes('api') || normalized.includes('node')) {
+    return isArabic
+      ? 'هذه المهارة مهمة لبناء الخدمات الخلفية وواجهات الربط بين الأنظمة.'
+      : 'This skill is important for building backend services and system integrations.'
+  }
+
+  if (normalized.includes('test')) {
+    return isArabic
+      ? 'هذه المهارة ترفع جودة التسليم وتقلل الأخطاء قبل النشر.'
+      : 'This skill improves delivery quality and reduces defects before deployment.'
+  }
+
+  if (normalized.includes('cloud') || normalized.includes('devops')) {
+    return isArabic
+      ? 'هذه المهارة تساعدك على تشغيل الأنظمة على بيئات سحابية قابلة للتوسع.'
+      : 'This skill helps you run systems on scalable cloud environments.'
+  }
+
+  if (normalized.includes('security') || normalized.includes('network')) {
+    return isArabic
+      ? 'هذه المهارة أساسية لفهم الحماية والبنية التحتية والاتصال بين الأنظمة.'
+      : 'This skill is essential for security, infrastructure, and system connectivity.'
+  }
+
+  if (normalized.includes('python') || normalized.includes('data')) {
+    return isArabic
+      ? 'هذه المهارة تدعم التحليل وبناء الحلول المعتمدة على البيانات.'
+      : 'This skill supports analytics and data-driven solution building.'
+  }
+
+  return isArabic
+    ? 'هذه المهارة مطلوبة لسد فجوة مباشرة في المسار المختار.'
+    : 'This skill is required to close a direct gap in the selected track.'
+}
+
 function parseSemesterNumber(value) {
   const normalized = `${value || ''}`.toLowerCase()
   const explicit = parseInt(normalized, 10)
@@ -1500,7 +1538,7 @@ function RoadMap() {
                   <div className="mt-4 rounded-xl border border-masari-accent bg-gray-900 p-3">
                     <p className="font-semibold text-white">{t('roadmap.recommendedLearning')}</p>
                     <ul className="mt-2 text-sm text-gray-300 space-y-1">
-                      {selectedJob.resources?.map((resource) => (
+                      {selectedCareerResources.map((resource) => (
                         <li key={resource}>• {resource}</li>
                       ))}
                     </ul>

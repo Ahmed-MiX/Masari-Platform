@@ -15,6 +15,13 @@ function JobDetails() {
 		return getCareerById(jobId)
 	}, [jobId])
 
+	const safeRequiredSkills = useMemo(() => {
+		if (!Array.isArray(selectedCareer?.requiredSkills)) {
+			return []
+		}
+		return selectedCareer.requiredSkills.filter(Boolean)
+	}, [selectedCareer])
+
 	if (!selectedCareer) {
 		return (
 			<div className="min-h-screen bg-emerald-100 px-6 py-10 text-emerald-950 md:px-10">
@@ -73,14 +80,18 @@ function JobDetails() {
 							{t('job.skillsTitle')}
 						</h3>
 						<ul className="mt-4 space-y-2">
-							{selectedCareer.requiredSkills.map((skill) => (
+							{safeRequiredSkills.length > 0 ? safeRequiredSkills.map((skill) => (
 								<li
 									key={skill}
 									className="rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-sm font-medium text-emerald-900"
 								>
 									{skill}
 								</li>
-							))}
+							)) : (
+								<li className="rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-sm font-medium text-emerald-900">
+									{isArabic ? 'لا توجد مهارات محددة لهذه الوظيفة حاليًا.' : 'No explicit skills listed for this role yet.'}
+								</li>
+							)}
 						</ul>
 					</aside>
 				</section>
