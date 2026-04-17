@@ -40,7 +40,7 @@ function InterestAssessment() {
                     key={opt}
                     onClick={() => handleAnswer(q.key, opt)}
                     className={`rounded-xl px-4 py-2 ${
-                      answers[q.key] === opt ? 'bg-masari-primary text-white' : 'border border-masari-accent text-masari-light'
+                      answers[q.key] === opt ? 'bg-masari-primary text-slate-900' : 'border border-masari-accent text-masari-light'
                     }`}
                   >
                     {opt}
@@ -50,7 +50,7 @@ function InterestAssessment() {
             </div>
           ))}
         </div>
-        <button onClick={submit} className="mt-6 rounded-xl bg-masari-primary px-6 py-3 font-bold text-white">
+        <button onClick={submit} className="mt-6 rounded-xl bg-masari-primary px-6 py-3 font-bold text-slate-900">
           Get Suggestions
         </button>
       </div>

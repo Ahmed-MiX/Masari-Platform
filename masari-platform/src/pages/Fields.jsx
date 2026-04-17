@@ -39,11 +39,11 @@ function Fields() {
           {majors.map((major) => (
             <div
               key={major}
-              className="rounded-xl border border-masari-accent bg-gray-800 p-4 cursor-pointer transition hover:bg-gray-700"
+              className="rounded-xl border border-masari-accent bg-slate-50 p-4 cursor-pointer transition hover:bg-slate-100"
               onClick={() => handleSelectMajor(major)}
             >
               <p className="font-bold">{major}</p>
-              <p className="text-sm text-gray-300">Click to view roadmap</p>
+              <p className="text-sm text-slate-600">Click to view roadmap</p>
             </div>
           ))}
         </div>

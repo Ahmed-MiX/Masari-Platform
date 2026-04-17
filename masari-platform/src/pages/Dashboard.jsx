@@ -249,17 +249,17 @@ function Dashboard() {
     return (
       <div className="min-h-screen bg-masari-deep px-6 py-10 text-masari-light md:px-10">
         <div className="mx-auto max-w-6xl">
-          <header className="mb-8 rounded-2xl border border-masari-accent bg-gray-800 p-6">
+          <header className="mb-8 rounded-2xl border border-masari-accent bg-slate-50 p-6">
             <h1 className="font-display text-3xl font-bold text-masari-light md:text-4xl">
               {t('dashboard.welcomeGuest')}
             </h1>
-            <p className="mt-3 text-gray-300">
+            <p className="mt-3 text-slate-600">
               {t('dashboard.guestIntro')}
             </p>
 
             <Link
               to="/craft-roadmap"
-              className="mt-6 inline-flex justify-center rounded-lg bg-masari-primary px-6 py-3 font-bold text-white transition hover:bg-masari-accent"
+              className="mt-6 inline-flex justify-center rounded-lg bg-masari-primary px-6 py-3 font-bold text-slate-900 transition hover:bg-masari-accent"
             >
               {t('dashboard.startCrafting')}
             </Link>
@@ -308,20 +308,17 @@ function Dashboard() {
   return (
     <div
       className="min-h-screen px-6 py-10 text-masari-light md:px-10"
-      style={{
-        backgroundColor: '#0b1220',
-        backgroundImage: 'linear-gradient(180deg, #0b1220 0%, #0e1728 52%, #101b2d 100%)',
-      }}
+      
     >
       <div className="mx-auto max-w-6xl">
-        <header className="mb-8 rounded-2xl border border-[#2d3c58] bg-[#121d31] p-6">
+        <header className="mb-8 rounded-2xl border border-slate-200 bg-white shadow-sm p-6">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-masari-accent">
             {t('dashboard.badge')}
           </p>
           <h1 className="mt-2 font-display text-3xl font-bold text-masari-light md:text-4xl">
             {t('dashboard.title')}
           </h1>
-          <p className="mt-3 max-w-2xl text-gray-300">
+          <p className="mt-3 max-w-2xl text-slate-600">
             {t('dashboard.subtitle', { name: fullName })}
           </p>
 
@@ -334,9 +331,9 @@ function Dashboard() {
           )}
 
           {favoriteRoadmapCareers.length > 0 && (
-            <section className="mb-4 rounded-lg border border-masari-accent bg-gray-800 p-4">
-              <h3 className="text-lg font-semibold text-white">{t('roadmap.favoriteRoadmaps')}</h3>
-              <ul className="mt-2 space-y-1 text-gray-300">
+            <section className="mb-4 rounded-lg border border-masari-accent bg-slate-50 p-4">
+              <h3 className="text-lg font-semibold text-slate-900">{t('roadmap.favoriteRoadmaps')}</h3>
+              <ul className="mt-2 space-y-1 text-slate-600">
                 {favoriteRoadmapCareers.map((career) => (
                   <li key={career.id}>• {isArabic && career.arTitle ? career.arTitle : career.title} ({career.major})</li>
                 ))}
@@ -345,25 +342,25 @@ function Dashboard() {
           )}
 
           <div className="mt-6 grid gap-3 text-sm md:grid-cols-2 xl:grid-cols-3">
-            <p className="rounded-lg border border-masari-accent bg-gray-800/80 px-3 py-2 text-masari-light">
+            <p className="rounded-lg border border-masari-accent bg-slate-50/80 px-3 py-2 text-masari-light">
               <span className="font-semibold text-masari-accent">{t('dashboard.university')}:</span> {university}
             </p>
-            <p className="rounded-lg border border-masari-accent bg-gray-800/80 px-3 py-2 text-masari-light">
+            <p className="rounded-lg border border-masari-accent bg-slate-50/80 px-3 py-2 text-masari-light">
               <span className="font-semibold text-masari-accent">{t('dashboard.college')}:</span> {college || '-'}
             </p>
-            <p className="rounded-lg border border-masari-accent bg-gray-800/80 px-3 py-2 text-masari-light">
+            <p className="rounded-lg border border-masari-accent bg-slate-50/80 px-3 py-2 text-masari-light">
               <span className="font-semibold text-masari-accent">{t('dashboard.major')}:</span> {major}
             </p>
-            <p className="rounded-lg border border-masari-accent bg-gray-800/80 px-3 py-2 text-masari-light">
+            <p className="rounded-lg border border-masari-accent bg-slate-50/80 px-3 py-2 text-masari-light">
               <span className="font-semibold text-masari-accent">{t('dashboard.collegeYear')}:</span> {collegeYear}
             </p>
-            <p className="rounded-lg border border-masari-accent bg-gray-800/80 px-3 py-2 text-masari-light">
+            <p className="rounded-lg border border-masari-accent bg-slate-50/80 px-3 py-2 text-masari-light">
               <span className="font-semibold text-masari-accent">{t('dashboard.semester')}:</span> {semesterYear}
             </p>
-            <p className="rounded-lg border border-masari-accent bg-gray-800/80 px-3 py-2 text-masari-light">
+            <p className="rounded-lg border border-masari-accent bg-slate-50/80 px-3 py-2 text-masari-light">
               <span className="font-semibold text-masari-accent">{t('dashboard.studentId')}:</span> {studentId}
             </p>
-            <p className="rounded-lg border border-masari-accent bg-gray-800/80 px-3 py-2 text-masari-light md:col-span-2 xl:col-span-3">
+            <p className="rounded-lg border border-masari-accent bg-slate-50/80 px-3 py-2 text-masari-light md:col-span-2 xl:col-span-3">
               <span className="font-semibold text-masari-accent">{t('dashboard.gpa')}:</span> {gpa}{' '}
               <span className="ml-4 font-semibold text-masari-accent">{t('dashboard.careerGoal')}:</span> {profile.careerGoal || '-'}
             </p>
@@ -594,8 +591,8 @@ function Dashboard() {
             onClick={() => setActiveTab('progress')}
             className={`rounded-full border px-4 py-1.5 text-sm font-semibold transition ${
               activeTab === 'progress'
-                ? 'border-masari-primary bg-masari-primary text-white'
-                : 'border-masari-accent bg-gray-800 text-masari-light hover:bg-gray-700'
+                ? 'border-masari-primary bg-masari-primary text-slate-900'
+                : 'border-masari-accent bg-slate-50 text-masari-light hover:bg-slate-100'
             }`}
           >
             {t('dashboard.tabProgress')}
@@ -605,8 +602,8 @@ function Dashboard() {
             onClick={() => setActiveTab('careers')}
             className={`rounded-full border px-4 py-1.5 text-sm font-semibold transition ${
               activeTab === 'careers'
-                ? 'border-masari-primary bg-masari-primary text-white'
-                : 'border-masari-accent bg-gray-800 text-masari-light hover:bg-gray-700'
+                ? 'border-masari-primary bg-masari-primary text-slate-900'
+                : 'border-masari-accent bg-slate-50 text-masari-light hover:bg-slate-100'
             }`}
           >
             {t('dashboard.tabCareers')}
@@ -614,18 +611,18 @@ function Dashboard() {
         </section>
 
         {activeTab === 'progress' && (
-          <section className="rounded-2xl border border-masari-accent bg-gray-800 p-5">
+          <section className="rounded-2xl border border-masari-accent bg-slate-50 p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="font-display text-xl font-bold text-masari-light">{t('dashboard.progressSectionTitle')}</h2>
-                <p className="mt-1 text-sm text-gray-300">{t('dashboard.progressSectionHint')}</p>
+                <p className="mt-1 text-sm text-slate-600">{t('dashboard.progressSectionHint')}</p>
               </div>
 
               <button
                 type="button"
                 onClick={openSelectedRoadmap}
                 disabled={!selectedProgress?.careerId}
-                className="rounded-lg bg-masari-primary px-4 py-2 text-sm font-bold text-white transition enabled:hover:bg-masari-accent disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-lg bg-masari-primary px-4 py-2 text-sm font-bold text-slate-900 transition enabled:hover:bg-masari-accent disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {t('dashboard.continueRoadmap')}
               </button>
@@ -671,14 +668,14 @@ function Dashboard() {
 
         {activeTab === 'careers' && (
           <>
-            <section className="mb-6 rounded-2xl border border-[#31415f] bg-gradient-to-br from-[#131f34] to-[#0f1829] p-5">
-              <h2 className="font-display text-xl font-bold text-[#eef4ff]">{t('dashboard.careersSectionTitle')}</h2>
-                <p className="mt-2 text-sm text-[#b8c4da]">{t('dashboard.careersSectionHint')}</p>
+            <section className="mb-6 rounded-2xl border border-slate-200 bg-white shadow-sm p-5">
+              <h2 className="font-display text-xl font-bold text-slate-900">{t('dashboard.careersSectionTitle')}</h2>
+                <p className="mt-2 text-sm text-slate-500">{t('dashboard.careersSectionHint')}</p>
               <div className="mt-4 flex gap-4">
                 <select
                   value={jobFilter}
                   onChange={(e) => setJobFilter(e.target.value)}
-                    className="rounded-lg border border-[#3d4f73] bg-[#16253d] px-3 py-2 text-sm text-[#e2eaf7] outline-none focus:border-[#7dd3c8] focus:ring-2 focus:ring-[#7dd3c8]/30"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-masari-primary focus:ring-2 focus:ring-masari-primary/30"
                 >
                   <option value="all">{isArabic ? 'جميع الوظائف' : 'All Jobs'}</option>
                   <option value="major">{isArabic ? 'حسب التخصص' : 'By Specialization'}</option>
@@ -697,11 +694,11 @@ function Dashboard() {
                 .map((job) => (
                 <article
                   key={job.id}
-                  className="rounded-2xl border border-[#35496b] bg-gradient-to-br from-[#15243d] to-[#192e4a] p-5 shadow-lg shadow-[#091325]/70"
+                  className="rounded-2xl border border-slate-200 bg-white hover:border-masari-primary p-5 shadow-lg shadow-slate-200/50"
                 >
                   <h2 className="font-display text-xl font-bold text-masari-light">{isArabic && job.arTitle ? job.arTitle : job.title}</h2>
                   {job.priority && (
-                    <p className="mt-2 inline-block rounded-full border border-[#4a688f] bg-[#1d3150] px-2.5 py-1 text-xs font-semibold text-[#d7e6ff]">
+                    <p className="mt-2 inline-block rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800">
                       {t('dashboard.applicationPriority')}: {job.priority}
                     </p>
                   )}
@@ -710,7 +707,7 @@ function Dashboard() {
                     {job.requiredSkills.map((skill) => (
                       <span
                         key={skill}
-                        className="rounded-full border border-[#456187] bg-[#1c2f4d] px-3 py-1 text-xs font-semibold text-[#d8e3f5]"
+                        className="rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800"
                       >
                         {skill}
                       </span>
@@ -728,7 +725,7 @@ function Dashboard() {
                       })
                       navigate(`/job/${job.id}?${params.toString()}`)
                     }}
-                    className="mt-6 w-full rounded-lg bg-[#2f7f79] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#256965]"
+                    className="mt-6 w-full rounded-lg bg-masari-primary text-white px-4 py-2 text-sm font-bold text-slate-900 transition hover:bg-masari-secondary"
                   >
                     {t('dashboard.applyCareer')}
                   </button>
@@ -737,7 +734,7 @@ function Dashboard() {
             </section>
 
             {recommendedJobs.length === 0 && (
-              <div className="rounded-xl border border-[#324666] bg-[#15243b] p-6 text-center text-[#e0e9f8]">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center text-slate-500">
                 {t('dashboard.noCareers')}
               </div>
             )}

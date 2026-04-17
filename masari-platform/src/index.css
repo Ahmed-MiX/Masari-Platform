@@ -13,11 +13,7 @@
 
   body {
     @apply m-0 bg-masari-deep font-body text-masari-light antialiased;
-    background-image:
-      radial-gradient(circle at 10% 15%, rgba(124, 58, 237, 0.09), transparent 46%),
-      radial-gradient(circle at 85% 12%, rgba(6, 182, 212, 0.09), transparent 42%),
-      radial-gradient(circle at 78% 84%, rgba(168, 85, 247, 0.08), transparent 38%),
-      linear-gradient(180deg, #0f172a 0%, #0e162c 48%, #121b34 100%);
+    background-image: linear-gradient(180deg, #f4f6f9 0%, #e2e8f0 100%);
   }
 
   h1,
@@ -42,7 +38,7 @@
   small,
   .muted,
   .text-muted {
-    @apply text-gray-300;
+    @apply text-slate-500;
   }
 
   a {
@@ -54,35 +50,5 @@
     font-family: 'Inter', 'Manrope', 'system-ui', sans-serif;
   }
 
-  /* Ensure text styled with old emerald variants remains visible in dark theme */
-  .text-emerald-950,
-  .text-emerald-900,
-  .text-emerald-800,
-  .text-slate-950,
-  .text-sky-950,
-  .text-gray-900,
-  .text-emerald-300,
-  .text-emerald-400,
-  .text-sky-300,
-  .text-sky-400 {
-    color: #f8fafc !important;
-  }
 
-  .bg-emerald-100,
-  .bg-emerald-200,
-  .bg-emerald-300,
-  .bg-emerald-400,
-  .bg-white,
-  .bg-sky-50,
-  .bg-sky-100 {
-    background-color: #0a0f1c !important;
-  }
-
-  .border-emerald-300,
-  .border-emerald-400,
-  .border-sky-300,
-  .border-sky-400,
-  .border-white {
-    border-color: #4c33b9 !important;
-  }
 }

@@ -46,7 +46,7 @@ function AppShell() {
                   `rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
                     isActive
                       ? "bg-masari-primary text-white"
-                      : "text-masari-light hover:bg-gray-800 hover:text-masari-light"
+                      : "text-masari-light hover:bg-slate-50 hover:text-masari-light"
                   }`
                 }
               >

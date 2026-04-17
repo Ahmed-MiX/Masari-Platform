@@ -326,9 +326,7 @@ function RoadMap() {
   const [courseFileLoading, setCourseFileLoading] = useState(false)
   const [courseFileError, setCourseFileError] = useState('')
   const [courseFileResult, setCourseFileResult] = useState(null)
-  const [roadmapAiLoading, setRoadmapAiLoading] = useState(false)
-  const [roadmapAiError, setRoadmapAiError] = useState('')
-  const [roadmapAiResult, setRoadmapAiResult] = useState(null)
+
   const [selectedMajor, setSelectedMajor] = useState(userProfile.major)
   const selectedMajorLabel = useMemo(() => getMajorLabel(selectedMajor, isArabic), [selectedMajor, isArabic])
   const maxCourseSemester = selectedMajor === 'Computer Engineering' ? 9 : 8
@@ -594,50 +592,7 @@ function RoadMap() {
     })
   }, [allMajorCourses, isArabic, missingSkills, selectedCareerResources, selectedJob])
 
-  const runSelectedRoadmapAnalysis = async (job) => {
-    if (!job) {
-      return
-    }
 
-    try {
-      setRoadmapAiLoading(true)
-      setRoadmapAiError('')
-
-      const currentSemester = currentSemesterNumber || 6
-      const marketRequirements = getMarketRequirementsForMajor(selectedMajor)
-
-      const result = await analyzeRoadmapSelection({
-        major: selectedMajor,
-        category: job.category,
-        targetJob: {
-          id: job.id,
-          title: job.title,
-          category: job.category,
-          marketDemand: job.marketDemand ?? job.demand,
-          requiredSkills: getCareerRequiredSkills(job),
-        },
-        studentCourses: allMajorCourses.map((course) => ({
-          code: course.code,
-          title: course.title,
-          semester: course.semester,
-          grade: course.grade ?? 85,
-          creditHours: course.creditHours ?? 3,
-          skills: course.skills || [],
-        })),
-        marketRequirements,
-        options: {
-          currentSemester,
-          useOllamaSummary: false,
-        },
-      })
-
-      setRoadmapAiResult(result)
-    } catch (error) {
-      setRoadmapAiError(error instanceof Error ? error.message : 'Failed to run roadmap AI analysis')
-    } finally {
-      setRoadmapAiLoading(false)
-    }
-  }
 
   const handleTranscriptUpload = async (event) => {
     const file = event.target.files?.[0]
@@ -756,230 +711,25 @@ function RoadMap() {
   return (
     <div dir={isArabic ? 'rtl' : 'ltr'} className="min-h-screen bg-masari-deep px-6 py-10 text-masari-light md:px-10">
       <div className="mx-auto max-w-6xl space-y-6">
-        <header className="rounded-2xl border border-masari-accent bg-gray-900/80 p-6">
-          <h1 className="font-display text-3xl font-bold text-white">{t('roadmap.title')}</h1>
-          <p className="mt-2 text-gray-300">
+        <header className="rounded-2xl border border-masari-accent bg-white/80 p-6">
+          <h1 className="font-display text-3xl font-bold text-slate-900">{t('roadmap.title')}</h1>
+          <p className="mt-2 text-slate-600">
             {t('roadmap.hello', { name: userProfile.fullName })}, {getMajorLabel(userProfile.major, isArabic)} | {t('roadmap.gpa')}: {userProfile.gpa} | {t('roadmap.semester')}: {userProfile.semester}
           </p>
           {defaultRoadmapCareer && (
             <p className="mt-1 text-sm text-emerald-300">{t('roadmap.defaultRoadmapSet')} {defaultRoadmapCareer}</p>
           )}
-          <p className="mt-3 text-gray-300">
+          <p className="mt-3 text-slate-600">
             {t('roadmap.guestDesc')}
           </p>
         </header>
 
-        <section className="rounded-2xl border border-sky-400/40 bg-sky-950/20 p-6">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="font-semibold text-xl text-white">
-                {isArabic ? 'رفع ملفات التخصص قبل اختيار الوظيفة' : 'Upload specialization files first'}
-              </h2>
-              <p className="mt-1 text-sm text-gray-300">
-                {isArabic
-                  ? 'هذه الخطوة خاصة بالتخصص نفسه. ارفع ملفات المقررات أولًا، ثم سيستخرج الـ AI المهارات ويقارنها بالوظائف لاحقًا.'
-                  : 'This step belongs to the specialization, not a job. Upload the course files first, then AI will extract skills and compare them to jobs later.'}
-              </p>
-            </div>
-            <div className="rounded-lg border border-sky-400/30 bg-gray-900 px-3 py-2 text-xs text-gray-200">
-              {isArabic ? 'عدد المقررات المحمّلة' : 'Loaded major courses'}: {majorTranscriptCourses.length}
-            </div>
-          </div>
-
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
-            <div>
-              <label className="block text-xs font-semibold text-gray-200">
-                {isArabic ? 'التخصص الحالي' : 'Current specialization'}
-              </label>
-              <select
-                value={selectedMajor}
-                onChange={(event) => setSelectedMajor(event.target.value)}
-                className="mt-1 w-full rounded-lg border border-sky-400/30 bg-gray-900 px-3 py-2 text-sm text-gray-100"
-              >
-                {majors.map((major) => (
-                  <option key={major} value={major}>
-                    {getMajorLabel(major, isArabic)}
-                  </option>
-                ))}
-              </select>
-              <p className="mt-2 text-xs text-sky-200">
-                {isArabic ? 'التخصص المعروض هنا هو الذي سيُستخدم في التحليل.' : 'This is the specialization used in the analysis.'}
-              </p>
-              <p className="mt-1 text-xs text-sky-300">
-                {isArabic ? 'المسار الحالي:' : 'Current track:'} {selectedMajorLabel}
-              </p>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-gray-200">
-                {isArabic ? 'كود المقرر' : 'Course code'}
-              </label>
-              <input
-                type="text"
-                list="major-course-codes"
-                value={selectedCourseCode}
-                onChange={(event) => {
-                  const code = event.target.value
-                  setSelectedCourseCode(code)
-                  const course = allMajorCourses.find((item) => item.code === code)
-                  setSelectedCourseName(course?.title || '')
-                }}
-                placeholder={isArabic ? 'مثال: CS101' : 'Example: CS101'}
-                className="mt-1 w-full rounded-lg border border-sky-400/30 bg-gray-900 px-3 py-2 text-sm text-gray-100"
-              />
-              <datalist id="major-course-codes">
-                {allMajorCourses.map((course) => (
-                  <option key={course.code} value={course.code}>
-                    {course.code} - {course.title}
-                  </option>
-                ))}
-              </datalist>
-              <p className="mt-2 text-xs text-sky-200">
-                {isArabic ? 'غيّر الكود يدويًا أو اختره من الاقتراحات.' : 'Type the code manually or pick one from the suggestions.'}
-              </p>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-gray-200">
-                {isArabic ? 'الترم' : 'Semester'}
-              </label>
-              <select
-                value={selectedCourseSemester}
-                onChange={(event) => setSelectedCourseSemester(event.target.value)}
-                className="mt-1 w-full rounded-lg border border-sky-400/30 bg-gray-900 px-3 py-2 text-sm text-gray-100"
-              >
-                {Array.from({ length: maxCourseSemester }, (_, index) => index + 1).map((semester) => (
-                  <option key={semester} value={String(semester)}>
-                    {isArabic
-                      ? `الترم ${semester === 1 ? 'الأول' : semester === 2 ? 'الثاني' : semester === 3 ? 'الثالث' : semester === 4 ? 'الرابع' : semester === 5 ? 'الخامس' : semester === 6 ? 'السادس' : semester === 7 ? 'السابع' : semester === 8 ? 'الثامن' : 'التاسع'}`
-                      : `${semester}${semester === 1 ? 'st' : semester === 2 ? 'nd' : semester === 3 ? 'rd' : 'th'} Semester`}
-                  </option>
-                ))}
-              </select>
-              <p className="mt-2 text-xs text-sky-200">
-                {isArabic ? 'الترم الذي يدرس فيه المقرر.' : 'The semester when this course was/will be taken.'}
-              </p>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-gray-200">
-                {isArabic ? 'ملف المقرر' : 'Course file'}
-              </label>
-              <input
-                type="file"
-                accept=".pdf,.docx,.ppt,.pptx,.txt,.md,.csv"
-                multiple
-                onChange={(event) => {
-                  const selectedFiles = Array.from(event.target.files || [])
-                  setUploadedCourseFiles(selectedFiles)
-                  setUploadedCourseFile(selectedFiles[0] || null)
-                }}
-                className="mt-1 block w-full text-xs text-gray-200 file:mr-3 file:rounded-md file:border-0 file:bg-masari-primary file:px-3 file:py-1.5 file:font-semibold file:text-white"
-              />
-              <p className="mt-2 text-xs text-sky-200">
-                {isArabic
-                  ? `عدد الملفات المختارة لهذا المقرر: ${uploadedCourseFiles.length || (uploadedCourseFile ? 1 : 0)}`
-                  : `Selected files for this course: ${uploadedCourseFiles.length || (uploadedCourseFile ? 1 : 0)}`}
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={handleAnalyzeCourseFile}
-              disabled={courseFileLoading}
-              className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-sky-500 disabled:opacity-60"
-            >
-              {courseFileLoading
-                ? (isArabic ? 'جاري تحليل الملف...' : 'Analyzing file...')
-                : (isArabic ? 'تحليل ملف المقرر' : 'Analyze course file')}
-            </button>
-
-            <p className="text-xs text-gray-300">
-              {isArabic
-                ? 'اختر كود مقرر واحد، ثم ارفع كل ملفاته دفعة واحدة ليتم التحليل بشكل مجمّع أدق.'
-                : 'Pick one course code, then upload all files for that course in one batch for more accurate analysis.'}
-            </p>
-          </div>
-
-          {courseFileError && (
-            <p className="mt-2 text-xs text-red-300">{courseFileError}</p>
-          )}
-
-          {courseFileResult && (
-            <div className="mt-4 space-y-3 text-xs text-gray-200">
-              <div className="grid gap-2 sm:grid-cols-3">
-                <p className="rounded-md border border-sky-400/30 bg-gray-900 px-2 py-1.5">
-                  <span className="font-semibold text-sky-300">{isArabic ? 'تغطية المهارات السوقية' : 'Market coverage'}:</span> {courseFileResult.directCoverage}%
-                </p>
-                <p className="rounded-md border border-sky-400/30 bg-gray-900 px-2 py-1.5">
-                  <span className="font-semibold text-sky-300">{isArabic ? 'المهارات المستخرجة' : 'Extracted skills'}:</span> {courseFileResult.extractedSkills?.length || 0}
-                </p>
-                <p className="rounded-md border border-sky-400/30 bg-gray-900 px-2 py-1.5">
-                  <span className="font-semibold text-sky-300">{isArabic ? 'المهارات المطابقة' : 'Matched skills'}:</span> {courseFileResult.matchedSkills?.length || 0}
-                </p>
-              </div>
-
-              {courseFileResult.inferredCourse && (
-                <div className="rounded-md border border-sky-400/30 bg-gray-900 p-2">
-                  <p className="font-semibold text-sky-300">
-                    {isArabic ? 'المقرر المستنتج تلقائيًا' : 'Inferred course identity'}
-                  </p>
-                  <p className="mt-1 text-xs text-gray-200">
-                    {(courseFileResult.inferredCourse.inferredTitle || (isArabic ? 'غير محدد' : 'Unknown'))}
-                    {' - '}
-                    {isArabic ? 'الثقة' : 'Confidence'}: {courseFileResult.inferredCourse.confidencePercent ?? 0}%
-                  </p>
-                  <p className="mt-1 text-[11px] text-gray-300">
-                    {isArabic ? 'عدد الملفات المحللة' : 'Analyzed files'}: {courseFileResult.analyzedFilesCount || 1}
-                  </p>
-                  <p className="mt-1 text-[11px] text-gray-300">
-                    {isArabic ? 'مصدر التحليل' : 'Inference source'}: {courseFileResult.inferredCourse.source || 'rules'}
-                  </p>
-                </div>
-              )}
-
-              {courseFileResult.llm?.enabled && (
-                <div className="rounded-md border border-sky-400/30 bg-gray-900 p-2">
-                  <p className="font-semibold text-sky-300">
-                    {isArabic ? 'حالة النموذج الذكي (Qwen/Ollama)' : 'Smart model status (Qwen/Ollama)'}
-                  </p>
-                  {courseFileResult.llm.warning ? (
-                    <p className="mt-1 text-xs text-amber-300">
-                      {isArabic
-                        ? `النموذج غير متاح حاليًا، تم استخدام التحليل الاحتياطي. السبب: ${courseFileResult.llm.warning}`
-                        : `LLM is currently unavailable. Fallback extraction was used. Reason: ${courseFileResult.llm.warning}`}
-                    </p>
-                  ) : (
-                    <p className="mt-1 text-xs text-emerald-300">
-                      {isArabic
-                        ? `التحليل الذكي نشط عبر النموذج: ${courseFileResult.llm.model || 'Qwen'}`
-                        : `Smart extraction is active using model: ${courseFileResult.llm.model || 'Qwen'}`}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              <div className="rounded-md border border-sky-400/30 bg-gray-900 p-2">
-                <p className="font-semibold text-sky-300">{isArabic ? 'المهارات المستخرجة من الملف' : 'Skills extracted from file'}</p>
-                <div className="mt-1 flex flex-wrap gap-2">
-                  {(courseFileResult.extractedSkills || []).map((skill) => (
-                    <span key={skill} className="rounded-full border border-sky-400/30 bg-sky-400/10 px-2 py-0.5 text-[11px] text-sky-100">
-                      {skill}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-        </section>
 
         {showQuizSummary && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-            <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-masari-accent bg-gray-900 p-6 shadow-xl">
+            <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-masari-accent bg-white p-6 shadow-xl">
               <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-2xl font-bold text-white">{t('roadmap.quizSummaryTitle')}</h2>
+                <h2 className="text-2xl font-bold text-slate-900">{t('roadmap.quizSummaryTitle')}</h2>
                 <button
                   onClick={() => setShowQuizSummary(false)}
                   className="rounded-lg border border-masari-accent px-3 py-1.5 text-sm font-semibold text-masari-light"
@@ -987,17 +737,17 @@ function RoadMap() {
                   {t('roadmap.close')}
                 </button>
               </div>
-              <p className="mb-4 text-gray-300">{t('roadmap.quizSummaryDesc')}</p>
+              <p className="mb-4 text-slate-600">{t('roadmap.quizSummaryDesc')}</p>
               <div className="grid gap-4 lg:grid-cols-2">
-                <div className="rounded-xl border border-masari-accent bg-gray-800 p-4">
-                  <h3 className="font-semibold text-white">{t('roadmap.topFields')}</h3>
-                  <ul className="mt-2 text-gray-300">
+                <div className="rounded-xl border border-masari-accent bg-slate-50 p-4">
+                  <h3 className="font-semibold text-slate-900">{t('roadmap.topFields')}</h3>
+                  <ul className="mt-2 text-slate-600">
                     {quizSummary.topFields.length ? quizSummary.topFields.map((field) => <li key={field}>• {field}</li>) : <li>{t('roadmap.noTopFields')}</li>}
                   </ul>
                 </div>
-                <div className="rounded-xl border border-masari-accent bg-gray-800 p-4">
-                  <h3 className="font-semibold text-white">{t('roadmap.topJobs')}</h3>
-                  <ol className="mt-2 space-y-1 text-gray-300">
+                <div className="rounded-xl border border-masari-accent bg-slate-50 p-4">
+                  <h3 className="font-semibold text-slate-900">{t('roadmap.topJobs')}</h3>
+                  <ol className="mt-2 space-y-1 text-slate-600">
                     {quizSummary.topJobs.length ? quizSummary.topJobs.map((job) => <li key={job.id}>{job.title}</li>) : <li>{t('roadmap.noTopJobs')}</li>}
                   </ol>
                 </div>
@@ -1005,7 +755,7 @@ function RoadMap() {
               <div className="mt-5 text-right">
                 <button
                   onClick={() => setShowQuizSummary(false)}
-                  className="rounded-xl bg-masari-primary px-4 py-2 font-bold text-white"
+                  className="rounded-xl bg-masari-primary px-4 py-2 font-bold text-slate-900"
                 >
                   {t('roadmap.continue')}
                 </button>
@@ -1015,17 +765,17 @@ function RoadMap() {
         )}
 
         {phase === 'guestProfileForm' && !authUser && (
-          <section className="rounded-2xl border border-masari-accent bg-gray-800 p-6">
+          <section className="rounded-2xl border border-masari-accent bg-slate-50 p-6">
             <h2 className="font-semibold text-xl">{t('roadmap.guestProfileTitle')}</h2>
-            <p className="mt-2 text-gray-300">{t('roadmap.guestProfileDesc')}</p>
+            <p className="mt-2 text-slate-600">{t('roadmap.guestProfileDesc')}</p>
             
             <div className="mt-6 space-y-4">
               <div>
-                <label className="block text-sm font-semibold text-gray-100">{t('roadmap.major')}</label>
+                <label className="block text-sm font-semibold text-slate-800">{t('roadmap.major')}</label>
                 <select
                   value={guestMajor}
                   onChange={(e) => setGuestMajor(e.target.value)}
-                  className="mt-2 w-full rounded-lg border border-masari-accent bg-gray-900 px-3 py-2 text-gray-100"
+                  className="mt-2 w-full rounded-lg border border-masari-accent bg-white px-3 py-2 text-slate-800"
                 >
                   <option value="">{t('roadmap.majorPlaceholder')}</option>
                   <option value="Software Engineering">Software Engineering</option>
@@ -1036,11 +786,11 @@ function RoadMap() {
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-100">{t('roadmap.graduationDate')}</label>
+                <label className="block text-sm font-semibold text-slate-800">{t('roadmap.graduationDate')}</label>
                 <select
                   value={guestGraduationDate}
                   onChange={(e) => setGuestGraduationDate(e.target.value)}
-                  className="mt-2 w-full rounded-lg border border-masari-accent bg-gray-900 px-3 py-2 text-gray-100"
+                  className="mt-2 w-full rounded-lg border border-masari-accent bg-white px-3 py-2 text-slate-800"
                 >
                   <option value="">{t('roadmap.graduationDatePlaceholder')}</option>
                   <option value="2026">2026</option>
@@ -1053,11 +803,11 @@ function RoadMap() {
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-100">{t('roadmap.currentSemester')}</label>
+                <label className="block text-sm font-semibold text-slate-800">{t('roadmap.currentSemester')}</label>
                 <select
                   value={guestCurrentLevel}
                   onChange={(e) => setGuestCurrentLevel(e.target.value)}
-                  className="mt-2 w-full rounded-lg border border-masari-accent bg-gray-900 px-3 py-2 text-gray-100"
+                  className="mt-2 w-full rounded-lg border border-masari-accent bg-white px-3 py-2 text-slate-800"
                 >
                   <option value="">{t('roadmap.currentSemesterPlaceholder')}</option>
                   {selectedMajor === 'Computer Engineering' ? (
@@ -1096,7 +846,7 @@ function RoadMap() {
                 }
               }}
               disabled={!guestMajor || !guestGraduationDate || !guestCurrentLevel}
-              className="mt-6 rounded-xl bg-masari-primary px-5 py-2 font-bold text-white disabled:opacity-50"
+              className="mt-6 rounded-xl bg-masari-primary px-5 py-2 font-bold text-slate-900 disabled:opacity-50"
             >
               {t('roadmap.continueButton')}
             </button>
@@ -1104,12 +854,12 @@ function RoadMap() {
         )}
 
         {phase === 'askKnown' && (
-          <section className="rounded-2xl border border-masari-accent bg-gray-800 p-6">
+          <section className="rounded-2xl border border-masari-accent bg-slate-50 p-6">
             <h2 className="font-semibold text-xl">{t('roadmap.askKnownQuestion')}</h2>
             <div className="mt-4 flex flex-wrap gap-3">
               <button
                 onClick={() => setPhase('fieldSelect')}
-                className="rounded-xl bg-masari-primary px-5 py-2 font-bold text-white"
+                className="rounded-xl bg-masari-primary px-5 py-2 font-bold text-slate-900"
               >
                 {t('roadmap.yes')}
               </button>
@@ -1124,7 +874,7 @@ function RoadMap() {
         )}
 
         {phase === 'quizOffer' && (
-          <section className="rounded-2xl border border-masari-accent bg-gray-800 p-6">
+          <section className="rounded-2xl border border-masari-accent bg-slate-50 p-6">
             <h2 className="font-semibold text-xl">{t('roadmap.quizOfferText')}</h2>
             <div className="mt-4 flex flex-wrap gap-3">
               <button
@@ -1132,7 +882,7 @@ function RoadMap() {
                   setPhase('quiz')
                   setQuizStep(0)
                 }}
-                className="rounded-xl bg-masari-primary px-5 py-2 font-bold text-white"
+                className="rounded-xl bg-masari-primary px-5 py-2 font-bold text-slate-900"
               >
                 {t('roadmap.yesStartQuiz')}
               </button>
@@ -1147,10 +897,10 @@ function RoadMap() {
         )}
 
         {phase === 'fieldSelect' && (
-          <section className="rounded-2xl border border-masari-accent bg-gray-800 p-6">
+          <section className="rounded-2xl border border-masari-accent bg-slate-50 p-6">
             <div>
               <h2 className="font-semibold text-xl">{t('roadmap.fieldQuestion')}</h2>
-              <p className="text-gray-300">{t('roadmap.pickField')}</p>
+              <p className="text-slate-600">{t('roadmap.pickField')}</p>
             </div>
 
             <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -1160,8 +910,8 @@ function RoadMap() {
                   onClick={() => setFieldSelected(field)}
                   className={`rounded-xl border px-4 py-3 text-left transition ${
                     fieldSelected === field
-                      ? 'border-masari-primary bg-masari-primary/20 text-white'
-                      : 'border-masari-accent bg-gray-900 text-gray-100 hover:border-masari-primary'
+                      ? 'border-masari-primary bg-masari-primary/20 text-slate-900'
+                      : 'border-masari-accent bg-white text-slate-800 hover:border-masari-primary'
                   }`}
                 >
                   {getFieldLabel(field, isArabic)}
@@ -1173,7 +923,7 @@ function RoadMap() {
               <button
                 onClick={() => setPhase('careerList')}
                 disabled={!fieldSelected}
-                className="rounded-xl bg-masari-primary px-5 py-2 font-bold text-white disabled:opacity-50"
+                className="rounded-xl bg-masari-primary px-5 py-2 font-bold text-slate-900 disabled:opacity-50"
               >
                 {t('roadmap.continueToCareers')}
               </button>
@@ -1182,19 +932,19 @@ function RoadMap() {
         )}
 
         {phase === 'careerList' && (
-          <section className="rounded-2xl border border-masari-accent bg-gray-800 p-6">
+          <section className="rounded-2xl border border-masari-accent bg-slate-50 p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-semibold text-xl">{t('roadmap.sortCareersBy')}</h2>
               <div className="flex flex-wrap gap-2">
                 <button
                   onClick={() => setPhase('fieldSelect')}
-                  className="rounded-lg border border-masari-accent px-3 py-1 text-sm text-gray-100"
+                  className="rounded-lg border border-masari-accent px-3 py-1 text-sm text-slate-800"
                 >
                   {t('roadmap.changeField')}
                 </button>
                 <button
                   onClick={() => setPhase('quizOffer')}
-                  className="rounded-lg border border-masari-accent px-3 py-1 text-sm text-gray-100"
+                  className="rounded-lg border border-masari-accent px-3 py-1 text-sm text-slate-800"
                 >
                   {t('roadmap.retakeQuiz')}
                 </button>
@@ -1209,8 +959,8 @@ function RoadMap() {
                   onClick={() => setSortBy(type)}
                   className={`rounded-full px-4 py-1.5 text-sm font-semibold ${
                     sortBy === type
-                      ? 'bg-masari-primary text-white'
-                      : 'border border-masari-accent bg-gray-900 text-masari-light hover:bg-gray-700'
+                      ? 'bg-masari-primary text-slate-900'
+                      : 'border border-masari-accent bg-white text-masari-light hover:bg-slate-100'
                   }`}
                 >
                   {type === 'overall'
@@ -1224,28 +974,26 @@ function RoadMap() {
               ))}
             </div>
 
-            <div className="mb-4 rounded-xl border border-masari-accent bg-gray-900 p-3 text-xs">
+            <div className="mb-4 rounded-xl border border-masari-accent bg-white p-3 text-xs">
               <p className="font-semibold">{t('roadmap.colorScaleExpl')}</p>
               <p>{t('roadmap.colorScaleDesc')}</p>
               <div className="mt-2 h-2 rounded-full bg-gradient-to-r from-red-500 via-yellow-500 to-green-500" />
             </div>
 
             <div className="space-y-3">
-              {gatedCareerList.length === 0 && <p className="text-gray-300">{t('roadmap.noCareersMatch')}</p>}
+              {gatedCareerList.length === 0 && <p className="text-slate-600">{t('roadmap.noCareersMatch')}</p>}
               {gatedCareerList.map((career) => {
                 return (
                   <article
                     key={career.id}
                     onClick={() => {
                       setSelectedJob(career)
-                      setRoadmapAiResult(null)
-                      runSelectedRoadmapAnalysis(career)
                     }}
-                    className="cursor-pointer rounded-xl border bg-gray-900 p-4 transition hover:-translate-y-0.5"
+                    className="cursor-pointer rounded-xl border bg-white p-4 transition hover:-translate-y-0.5"
                     style={{ borderColor: gradientColor(career.score ?? 0) }}
                   >
                     <div className="flex items-center justify-between">
-                      <h3 className="text-lg font-bold text-white">{isArabic && career.arTitle ? career.arTitle : career.title}</h3>
+                      <h3 className="text-lg font-bold text-slate-900">{isArabic && career.arTitle ? career.arTitle : career.title}</h3>
                       <span
                         className="rounded-full px-2 py-0.5 text-xs font-semibold"
                         style={{ backgroundColor: gradientColor(career.score ?? 0), color: '#000' }}
@@ -1253,8 +1001,8 @@ function RoadMap() {
                         {Math.round((career.score ?? 0) * 100)}%
                       </span>
                     </div>
-                    <p className="mt-1 text-sm text-gray-300">{isArabic && career.arDescription ? career.arDescription : career.description}</p>
-                    <p className="mt-2 text-xs text-gray-400">{t('roadmap.cardMajor')}: {getMajorLabel(career.major, isArabic)} • {t('roadmap.cardCategory')}: {getFieldLabel(career.category, isArabic)} • {t('roadmap.cardDemand')}: {career.marketDemand}</p>
+                    <p className="mt-1 text-sm text-slate-600">{isArabic && career.arDescription ? career.arDescription : career.description}</p>
+                    <p className="mt-2 text-xs text-slate-500">{t('roadmap.cardMajor')}: {getMajorLabel(career.major, isArabic)} • {t('roadmap.cardCategory')}: {getFieldLabel(career.category, isArabic)} • {t('roadmap.cardDemand')}: {career.marketDemand}</p>
                   </article>
                 )
               })}
@@ -1263,10 +1011,10 @@ function RoadMap() {
         )}
 
         {phase === 'quiz' && (
-          <section className="rounded-2xl border border-masari-accent bg-gray-800 p-6">
+          <section className="rounded-2xl border border-masari-accent bg-slate-50 p-6">
             <h2 className="font-semibold text-xl">{t('roadmap.quizTitle')}</h2>
-            <p className="mt-2 text-gray-300">{t('roadmap.questionOf', { current: quizStep + 1, total: questions.length })}</p>
-            <p className="mt-4 text-gray-100">{questions[quizStep].text}</p>
+            <p className="mt-2 text-slate-600">{t('roadmap.questionOf', { current: quizStep + 1, total: questions.length })}</p>
+            <p className="mt-4 text-slate-800">{questions[quizStep].text}</p>
 
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
               {Object.entries(questions[quizStep].options).map(([key, value]) => (
@@ -1275,8 +1023,8 @@ function RoadMap() {
                   onClick={() => setQuizSelectedOption(key)}
                   className={`rounded-lg border px-4 py-3 text-left transition ${
                     quizSelectedOption === key
-                      ? 'border-masari-primary bg-masari-primary/25 text-white'
-                      : 'border-masari-accent bg-gray-900 text-gray-100 hover:bg-gray-700'
+                      ? 'border-masari-primary bg-masari-primary/25 text-slate-900'
+                      : 'border-masari-accent bg-white text-slate-800 hover:bg-slate-100'
                   }`}
                 >
                   <span className="font-bold text-masari-primary">{key}.</span> {value}
@@ -1295,7 +1043,7 @@ function RoadMap() {
                   setQuizStep(previous)
                   setQuizSelectedOption(quizAnswers[previous] || '')
                 }}
-                className="rounded-lg border border-masari-accent px-4 py-2 text-sm text-gray-100"
+                className="rounded-lg border border-masari-accent px-4 py-2 text-sm text-slate-800"
               >
                 {t('roadmap.back')}
               </button>
@@ -1306,7 +1054,7 @@ function RoadMap() {
                   submitQuiz(quizStep, quizSelectedOption)
                 }}
                 disabled={!quizSelectedOption}
-                className="rounded-lg bg-masari-primary px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+                className="rounded-lg bg-masari-primary px-4 py-2 text-sm font-bold text-slate-900 disabled:opacity-50"
               >
                 {quizStep === questions.length - 1 ? t('roadmap.submit') : t('roadmap.next')}
               </button>
@@ -1320,36 +1068,23 @@ function RoadMap() {
             <div className="fixed inset-0 z-40 bg-black/50" onClick={() => setSelectedJob(null)} />
             
             {/* Modal Popup */}
-            <div className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-full max-w-4xl -translate-x-1/2 -translate-y-1/2 transform overflow-y-auto rounded-2xl border border-masari-accent bg-gray-900 p-6 shadow-xl">
+            <div className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-full max-w-4xl -translate-x-1/2 -translate-y-1/2 transform overflow-y-auto rounded-2xl border border-masari-accent bg-white p-6 shadow-xl">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-2xl font-bold">{selectedJob.title}</h2>
                 <button
                   onClick={() => setSelectedJob(null)}
-                  className="rounded-lg border border-masari-accent px-3 py-1 text-sm text-gray-100 hover:bg-gray-800"
+                  className="rounded-lg border border-masari-accent px-3 py-1 text-sm text-slate-800 hover:bg-slate-50"
                 >
                   {t('roadmap.closeBtn')}
                 </button>
               </div>
-              <p className="mt-2 text-gray-300">{selectedJob.description}</p>
+              <p className="mt-2 text-slate-600">{selectedJob.description}</p>
 
-              <div className="mt-3 rounded-xl border border-masari-accent bg-gray-800 p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-sky-300">
-                  {isArabic ? 'مقررات التخصص الفعلية' : 'Actual courses for this major'}
-                </p>
-                <p className="mt-1 text-xs text-gray-300">
-                  {majorTranscriptCourses.length > 0
-                    ? (isArabic
-                      ? `تم تحميل ${majorTranscriptCourses.length} مقرر فعلي لهذا التخصص من ملف الطالب.`
-                      : `${majorTranscriptCourses.length} real courses are already loaded for this major.`)
-                    : (isArabic
-                      ? 'ارفع ملفات مقررات التخصص من قسم التخصص بالأعلى، وليس من هنا.'
-                      : 'Upload major course files from the specialization section above, not from here.')}
-                </p>
-              </div>
 
-              <div className="mt-3 rounded-xl border border-masari-accent bg-gray-800 p-3">
-                <p className="text-sm font-semibold text-white">{isArabic ? 'وصف الوظيفة' : 'Job Overview'}</p>
-                <p className="mt-1 text-sm text-gray-300">
+
+              <div className="mt-3 rounded-xl border border-masari-accent bg-slate-50 p-3">
+                <p className="text-sm font-semibold text-slate-900">{isArabic ? 'وصف الوظيفة' : 'Job Overview'}</p>
+                <p className="mt-1 text-sm text-slate-600">
                   {isArabic
                     ? `هذه الوظيفة (${selectedJob.title}) ضمن مسار ${selectedJob.category || 'تقني'}، وتركز على ${skillsNeeded.slice(0, 3).join('، ')}. المطلوب هو تحويل المعرفة الأكاديمية إلى تطبيق عملي متوافق مع سوق العمل.`
                     : `This role (${selectedJob.title}) belongs to the ${selectedJob.category || 'technology'} track and focuses on ${skillsNeeded.slice(0, 3).join(', ')}. The goal is to turn academic learning into practical market-ready execution.`}
@@ -1359,139 +1094,54 @@ function RoadMap() {
 <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
               <button
                 onClick={() => handleSetDefaultRoadmap(selectedJob)}
-                className="rounded-lg bg-masari-primary px-4 py-2 font-semibold text-white hover:bg-masari-accent"
+                className="rounded-lg bg-masari-primary px-4 py-2 font-semibold text-slate-900 hover:bg-masari-accent"
               >
                 {t('roadmap.setDefaultRoadmap')}
               </button>
               <button
                 onClick={() => handleToggleFavoriteRoadmap(selectedJob)}
-                className="rounded-lg border border-masari-accent px-4 py-2 font-semibold text-masari-light hover:bg-gray-800"
+                className="rounded-lg border border-masari-accent px-4 py-2 font-semibold text-masari-light hover:bg-slate-50"
               >
                 {favoriteRoadmaps.includes(selectedJob.id) ? t('roadmap.removeFavorite') : t('roadmap.addFavorite')}
               </button>
             </div>
 
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <div className="rounded-xl border border-masari-accent bg-gray-800 p-4">
-                  <p className="font-semibold text-white">{t('roadmap.leastRequirements')}</p>
-                  <ul className="mt-2 space-y-1 text-sm text-gray-300">
+                <div className="rounded-xl border border-masari-accent bg-slate-50 p-4">
+                  <p className="font-semibold text-slate-900">{t('roadmap.leastRequirements')}</p>
+                  <ul className="mt-2 space-y-1 text-sm text-slate-600">
                     {skillsNeeded.map((skill) => (
                       <li key={skill}>• {skill}</li>
                     ))}
                   </ul>
                 </div>
 
-                <div className="rounded-xl border border-masari-accent bg-gray-800 p-4">
-                  <p className="font-semibold text-white">{t('roadmap.majorSkillsForJob')}</p>
-                  <p className="mt-2 text-sm text-gray-300">{t('roadmap.matched')}: {matchingSkills.length} / {skillsNeeded.length}</p>
-                  <p className="text-sm text-gray-300">{t('roadmap.missing')}: {missingSkills.length}</p>
+                <div className="rounded-xl border border-masari-accent bg-slate-50 p-4">
+                  <p className="font-semibold text-slate-900">{t('roadmap.majorSkillsForJob')}</p>
+                  <p className="mt-2 text-sm text-slate-600">{t('roadmap.matched')}: {matchingSkills.length} / {skillsNeeded.length}</p>
+                  <p className="text-sm text-slate-600">{t('roadmap.missing')}: {missingSkills.length}</p>
                 </div>
               </div>
 
-              <div className="mt-4 rounded-xl border border-masari-accent bg-gray-800 p-4">
-                <p className="font-semibold text-white">{t('roadmap.gapPercentage')}</p>
+              <div className="mt-4 rounded-xl border border-masari-accent bg-slate-50 p-4">
+                <p className="font-semibold text-slate-900">{t('roadmap.gapPercentage')}</p>
                 <p className="mt-1 text-lg font-bold" style={{ color: gapPct < 30 ? '#34d399' : gapPct < 60 ? '#f59e0b' : '#ef4444' }}>
                   {gapPct}%
                 </p>
               </div>
 
-              <div className="mt-4 rounded-xl border border-sky-400/40 bg-sky-950/20 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-semibold text-white">
-                    {isArabic ? 'تحليل AI للوظيفة المختارة (السوق السعودي + فجوة المهارات)' : 'AI job analysis (Saudi market + skill gap)'}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => runSelectedRoadmapAnalysis(selectedJob)}
-                    disabled={roadmapAiLoading}
-                    className="rounded-md bg-sky-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-sky-500 disabled:opacity-60"
-                  >
-                    {roadmapAiLoading
-                      ? (isArabic ? 'جاري التحليل...' : 'Analyzing...')
-                      : (isArabic ? 'إعادة التحليل' : 'Re-run analysis')}
-                  </button>
-                </div>
-
-                {roadmapAiError && (
-                  <p className="mt-2 text-xs text-red-300">{roadmapAiError}</p>
-                )}
-
-                {roadmapAiResult ? (
-                  <div className="mt-3 space-y-3 text-xs text-gray-200">
-                    <div className="grid gap-2 sm:grid-cols-3">
-                      <p className="rounded-md border border-sky-400/30 bg-gray-900 px-2 py-1.5">
-                        <span className="font-semibold text-sky-300">{isArabic ? 'نسبة الفجوة' : 'Gap'}:</span> {roadmapAiResult.summary?.gapPercent ?? 0}%
-                      </p>
-                      <p className="rounded-md border border-sky-400/30 bg-gray-900 px-2 py-1.5">
-                        <span className="font-semibold text-sky-300">{isArabic ? 'الجاهزية' : 'Readiness'}:</span> {roadmapAiResult.summary?.readinessPercent ?? 0}%
-                      </p>
-                      <p className="rounded-md border border-sky-400/30 bg-gray-900 px-2 py-1.5">
-                        <span className="font-semibold text-sky-300">{isArabic ? 'إشارة التوظيف' : 'Hiring signal'}:</span> {roadmapAiResult.saudiOutlook?.hiringSignal ?? 0}%
-                      </p>
-                    </div>
-
-                    <p className="rounded-md border border-sky-400/30 bg-gray-900 px-2 py-2">
-                      <span className="font-semibold text-sky-300">{isArabic ? 'مستقبل الوظيفة في السعودية' : 'Saudi outlook'}:</span>
-                      {' '}
-                      {roadmapAiResult.saudiOutlook?.interpretation}
-                      {' '}
-                      ({roadmapAiResult.saudiOutlook?.confidencePercent ?? 0}%)
-                    </p>
-
-                    <div className="rounded-md border border-sky-400/30 bg-gray-900 p-2">
-                      <p className="font-semibold text-sky-300">
-                        {isArabic ? 'المصادر الخارجية المستخدمة في المقارنة' : 'External trusted sources used for comparison'}
-                      </p>
-                      <ul className="mt-1 space-y-1">
-                        {(roadmapAiResult.externalComparison?.sources || []).map((source) => (
-                          <li key={source.id}>
-                            • <a href={source.url} target="_blank" rel="noreferrer" className="text-sky-200 underline">{source.name}</a>
-                            {' '}- {isArabic ? 'موثوقية' : 'trust'}: {Math.round((source.trustWeight || 0) * 100)}%
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <div className="rounded-md border border-sky-400/30 bg-gray-900 p-2">
-                      <p className="font-semibold text-sky-300">{isArabic ? 'المقررات الفعلية الأكثر ارتباطًا بهذه الوظيفة' : 'Most relevant actual student courses'}</p>
-                      <ul className="mt-1 space-y-1">
-                        {(roadmapAiResult.relevantStudentCourses || []).slice(0, 6).map((item) => (
-                          <li key={`${item.code}-${item.semester}`}>• {item.code} - {item.title} ({item.overlapSkills.join(', ')})</li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <div className="rounded-md border border-sky-400/30 bg-gray-900 p-2">
-                      <p className="font-semibold text-sky-300">{isArabic ? 'أفضل مصادر لسد الفجوة' : 'Top gap-closure resources'}</p>
-                      <ul className="mt-1 space-y-1">
-                        {(roadmapAiResult.actionPlan || []).slice(0, 5).map((item) => (
-                          <li key={item.skill}>
-                            • {item.skill} ({item.gapPercent}%): {item.recommendedResources?.[0]?.title || '-'}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="mt-2 text-xs text-gray-300">
-                    {isArabic
-                      ? 'اختَر الوظيفة وسيتم التحليل تلقائيًا. يمكنك رفع ملف المقررات الفعلية لزيادة دقة النتيجة.'
-                      : 'Select a job to run analysis automatically. Upload real transcript data to improve accuracy.'}
-                  </p>
-                )}
-              </div>
 
               <button
                 onClick={() => setShowRoadmap((value) => !value)}
-                className="mt-4 rounded-xl bg-masari-primary px-5 py-2 font-bold text-white hover:bg-masari-accent transition"
+                className="mt-4 rounded-xl bg-masari-primary px-5 py-2 font-bold text-slate-900 hover:bg-masari-accent transition"
               >
                 {showRoadmap ? t('roadmap.hide') : t('roadmap.show')} {t('roadmap.roadmapForJob')}
               </button>
 
               {showRoadmap && (
-                <div className="mt-5 rounded-xl border border-masari-accent bg-gray-800 p-4">
+                <div className="mt-5 rounded-xl border border-masari-accent bg-slate-50 p-4">
                   <h3 className="font-semibold text-lg">{t('roadmap.roadmapStepsBased', { major: selectedMajor })}</h3>
-                  <p className="text-sm text-gray-300">{t('roadmap.roadmapStepsDesc')}</p>
+                  <p className="text-sm text-slate-600">{t('roadmap.roadmapStepsDesc')}</p>
 
                   {/* Graphical Roadmap */}
                   <div className="mt-4 space-y-2">
@@ -1503,20 +1153,20 @@ function RoadMap() {
                           <div className="flex items-start gap-3">
                             {/* Visual connector */}
                             <div className="mt-1 flex flex-col items-center">
-                              <div className={`h-6 w-6 rounded-full border-2 flex items-center justify-center text-xs font-bold ${hasRelevantSkill ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300' : 'bg-gray-700/20 border-gray-600 text-gray-400'}`}>
+                              <div className={`h-6 w-6 rounded-full border-2 flex items-center justify-center text-xs font-bold ${hasRelevantSkill ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300' : 'bg-slate-100/20 border-gray-600 text-slate-500'}`}>
                                 {index + 1}
                               </div>
                               {!isFinal && <div className={`h-6 w-0.5 ${hasRelevantSkill ? 'bg-emerald-500/40' : 'bg-gray-600/40'}`} />}
                             </div>
                             
                             {/* Course card */}
-                            <div className={`flex-1 rounded-lg border p-3 ${hasRelevantSkill ? 'border-emerald-500/50 bg-emerald-500/10' : 'border-gray-700 bg-gray-900'}`}>
+                            <div className={`flex-1 rounded-lg border p-3 ${hasRelevantSkill ? 'border-emerald-500/50 bg-emerald-500/10' : 'border-gray-700 bg-white'}`}>
                               <div className="flex items-start justify-between gap-2">
                                 <div>
-                                  <p className="font-semibold text-white">{course.code} - {course.title}</p>
-                                  <p className="mt-0.5 text-xs text-gray-400">{t('roadmap.skillsLabel')} {(course.skills || []).join(', ')}</p>
+                                  <p className="font-semibold text-slate-900">{course.code} - {course.title}</p>
+                                  <p className="mt-0.5 text-xs text-slate-500">{t('roadmap.skillsLabel')} {(course.skills || []).join(', ')}</p>
                                 </div>
-                                <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${hasRelevantSkill ? 'bg-emerald-500 text-black' : 'bg-gray-700 text-gray-100'}`}>
+                                <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${hasRelevantSkill ? 'bg-emerald-500 text-black' : 'bg-slate-100 text-slate-800'}`}>
                                   {hasRelevantSkill ? t('roadmap.targetsJob') : t('roadmap.foundation')}
                                 </span>
                               </div>
@@ -1530,14 +1180,14 @@ function RoadMap() {
                     })}
 
                     <div className="flex-1 rounded-lg border border-masari-accent/50 bg-masari-primary/10 p-3">
-                      <p className="font-semibold text-white">{selectedJob.title}</p>
-                      <p className="mt-1 text-xs text-gray-300">{t('roadmap.careerGoal')}</p>
+                      <p className="font-semibold text-slate-900">{selectedJob.title}</p>
+                      <p className="mt-1 text-xs text-slate-600">{t('roadmap.careerGoal')}</p>
                     </div>
                   </div>
 
-                  <div className="mt-4 rounded-xl border border-masari-accent bg-gray-900 p-3">
-                    <p className="font-semibold text-white">{t('roadmap.recommendedLearning')}</p>
-                    <ul className="mt-2 text-sm text-gray-300 space-y-1">
+                  <div className="mt-4 rounded-xl border border-masari-accent bg-white p-3">
+                    <p className="font-semibold text-slate-900">{t('roadmap.recommendedLearning')}</p>
+                    <ul className="mt-2 text-sm text-slate-600 space-y-1">
                       {selectedCareerResources.map((resource) => (
                         <li key={resource}>• {resource}</li>
                       ))}
@@ -1562,7 +1212,7 @@ function RoadMap() {
                 setShowRoadmap(false)
                 setRoadmapViewMode('overview')
               }}
-              className="rounded-lg border border-masari-accent px-4 py-2 text-sm text-gray-200"
+              className="rounded-lg border border-masari-accent px-4 py-2 text-sm text-slate-700"
             >
               {t('roadmap.restartJourney')}
             </button>

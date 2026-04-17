@@ -23,31 +23,31 @@ function Landing() {
       <main className="mx-auto w-full max-w-6xl px-6 pb-20 md:px-10">
         <section className="mb-6 rounded-2xl border border-masari-accent bg-gradient-to-r from-masari-primary/30 to-masari-secondary/30 p-4 md:p-5">
           <p className="text-sm font-bold text-masari-light md:text-base">{t('landing.welcomeHeadline')}</p>
-          <p className="mt-1 text-xs text-gray-300 md:text-sm">{t('landing.welcomeSubline')}</p>
+          <p className="mt-1 text-xs text-slate-600 md:text-sm">{t('landing.welcomeSubline')}</p>
         </section>
 
         <section className="grid items-start gap-10 pb-16 pt-6 lg:grid-cols-[1.1fr_0.9fr] lg:pt-10">
           <div className="max-w-2xl space-y-6 animate-fadeUp">
-            <p className="inline-flex rounded-full border border-masari-accent bg-gray-800/95 px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-masari-light">
+            <p className="inline-flex rounded-full border border-masari-accent bg-slate-50/95 px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-masari-light">
               {t('landing.badge')}
             </p>
             <h1 className="font-display text-3xl font-extrabold leading-[1.15] text-masari-light md:text-5xl lg:text-6xl">
               {t('landing.title')}
             </h1>
-            <p className="max-w-2xl text-base leading-relaxed text-gray-300 md:text-lg">
+            <p className="max-w-2xl text-base leading-relaxed text-slate-600 md:text-lg">
               {t('landing.subtitle')}
             </p>
             <p className="max-w-2xl rounded-xl border border-masari-primary/40 bg-masari-primary/40 px-4 py-3 text-sm leading-relaxed text-masari-light">
               {t('landing.introMessage')}
             </p>
-            <div className="grid gap-3 rounded-2xl border border-masari-accent bg-gray-800/95 p-4 text-sm text-gray-300 sm:grid-cols-2">
+            <div className="grid gap-3 rounded-2xl border border-masari-accent bg-slate-50/95 p-4 text-sm text-slate-600 sm:grid-cols-2">
               <p className="rounded-lg bg-masari-primary px-3 py-2 leading-relaxed font-semibold">{t('landing.welcomeLineOne')}</p>
               <p className="rounded-lg bg-masari-primary px-3 py-2 leading-relaxed font-semibold">{t('landing.welcomeLineTwo')}</p>
             </div>
             <div className="flex flex-col items-center gap-4 sm:flex-row sm:justify-center sm:gap-6">
               <Link
                 to="/login"
-                className="rounded-xl bg-masari-primary px-8 py-4 text-center text-lg font-bold text-white shadow-lg shadow-masari-primary/40 transition hover:-translate-y-0.5 hover:bg-masari-accent"
+                className="rounded-xl bg-masari-primary px-8 py-4 text-center text-lg font-bold text-slate-900 shadow-lg shadow-masari-primary/40 transition hover:-translate-y-0.5 hover:bg-masari-accent"
               >
                 {t('landing.signInBest')}
               </Link>
@@ -60,15 +60,15 @@ function Landing() {
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3">
-              <article className="rounded-xl border border-masari-accent bg-gray-800 p-3 text-center">
+              <article className="rounded-xl border border-masari-accent bg-slate-50 p-3 text-center">
                 <p className="text-xl font-extrabold text-masari-light">4</p>
                 <p className="text-xs font-semibold text-masari-light">{t('landing.statMajors')}</p>
               </article>
-              <article className="rounded-xl border border-masari-accent bg-gray-800 p-3 text-center">
+              <article className="rounded-xl border border-masari-accent bg-slate-50 p-3 text-center">
                 <p className="text-xl font-extrabold text-masari-light">12+</p>
                 <p className="text-xs font-semibold text-masari-light">{t('landing.statCareers')}</p>
               </article>
-              <article className="rounded-xl border border-masari-accent bg-gray-800 p-3 text-center">
+              <article className="rounded-xl border border-masari-accent bg-slate-50 p-3 text-center">
                 <p className="text-xl font-extrabold text-masari-light">1:1</p>
                 <p className="text-xs font-semibold text-masari-light">{t('landing.statRoadmap')}</p>
               </article>
@@ -76,7 +76,7 @@ function Landing() {
           </div>
 
           <div className="animate-fadeUp [animation-delay:160ms] lg:pt-3">
-            <div className="mx-auto w-full max-w-xl rounded-3xl border border-masari-accent/80 bg-gray-800 p-6 shadow-2xl shadow-masari-primary/40 backdrop-blur">
+            <div className="mx-auto w-full max-w-xl rounded-3xl border border-masari-accent/80 bg-slate-50 p-6 shadow-2xl shadow-masari-primary/40 backdrop-blur">
               <div className="mb-4 rounded-2xl border border-masari-accent bg-masari-primary/80 p-3">
                 <BrandLogo compact={false} withSubtitle={false} to="/home" />
               </div>
@@ -106,12 +106,12 @@ function Landing() {
           </div>
         </section>
 
-        <section className="rounded-3xl border border-masari-accent/80 bg-gray-800/95 p-6 md:p-10">
+        <section className="rounded-3xl border border-masari-accent/80 bg-slate-50/95 p-6 md:p-10">
           <h3 className="font-display text-2xl font-bold text-masari-light md:text-3xl">
             {t('landing.why')}
           </h3>
           <div className="mt-6 grid gap-5 md:grid-cols-3">
-            <article className="rounded-2xl border border-masari-accent bg-gray-800/90 p-5">
+            <article className="rounded-2xl border border-masari-accent bg-slate-50/90 p-5">
               <p className="text-sm font-bold text-masari-light">
                 {t('landing.featureOneTitle')}
               </p>
@@ -119,7 +119,7 @@ function Landing() {
                 {t('landing.featureOneDesc')}
               </p>
             </article>
-            <article className="rounded-2xl border border-masari-accent bg-gray-800/90 p-5">
+            <article className="rounded-2xl border border-masari-accent bg-slate-50/90 p-5">
               <p className="text-sm font-bold text-masari-light">
                 {t('landing.featureTwoTitle')}
               </p>
@@ -127,7 +127,7 @@ function Landing() {
                 {t('landing.featureTwoDesc')}
               </p>
             </article>
-            <article className="rounded-2xl border border-masari-accent bg-gray-800/90 p-5">
+            <article className="rounded-2xl border border-masari-accent bg-slate-50/90 p-5">
               <p className="text-sm font-bold text-masari-light">
                 {t('landing.featureThreeTitle')}
               </p>
@@ -142,16 +142,16 @@ function Landing() {
           <h4 className="font-display text-2xl font-bold text-masari-light md:text-4xl">
             {t('landing.ctaTitle')}
           </h4>
-          <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-gray-300 md:text-base">
+          <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-slate-600 md:text-base">
             {t('landing.ctaDesc')}
           </p>
-          <Link to="/login" className="mt-6 inline-block rounded-xl bg-gray-800 px-7 py-3 font-bold text-masari-light transition hover:-translate-y-0.5 hover:bg-gray-700">
+          <Link to="/login" className="mt-6 inline-block rounded-xl bg-slate-50 px-7 py-3 font-bold text-masari-light transition hover:-translate-y-0.5 hover:bg-slate-100">
             {t('landing.signInBest')}
           </Link>
         </section>
       </main>
 
-      <footer className="border-t border-masari-accent/90 bg-gray-800/80 px-6 py-6 md:px-10">
+      <footer className="border-t border-masari-accent/90 bg-slate-50/80 px-6 py-6 md:px-10">
         <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-3 text-sm text-masari-light md:flex-row">
           <p>{t('landing.footerOne')}</p>
           <p>{t('landing.footerTwo')}</p>

@@ -484,7 +484,7 @@ function CourseAnalysis() {
                       key={item.company}
                       type="button"
                       onClick={() => setSelectedCompanyDetails({ course, company: item })}
-                      className="rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-xs font-semibold text-sky-100 transition hover:bg-sky-400/20"
+                      className="rounded-full border border-slate-200 bg-sky-400/10 px-3 py-1 text-xs font-semibold text-sky-100 transition hover:bg-sky-400/20"
                     >
                       {item.company} · {Math.round(item.weightedOverlap * 100) / 100}
                     </button>

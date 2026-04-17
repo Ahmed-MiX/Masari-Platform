@@ -5,11 +5,11 @@ export default {
     extend: {
       colors: {
         masari: {
-          deep: '#1e1e1e',
-          primary: '#7c3aed',
-          secondary: '#06b6d4',
-          light: '#f8fafc',
-          accent: '#a855f7',
+          deep: '#f4f6f9',
+          primary: '#3c7974',
+          secondary: '#6ac7bd',
+          light: '#1e293b',
+          accent: '#bbe3e7',
         },
         emerald: {
           50: '#1e1e1e',

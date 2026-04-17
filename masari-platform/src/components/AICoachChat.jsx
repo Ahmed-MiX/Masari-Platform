@@ -177,7 +177,7 @@ function AICoachChat({ career, profile, semesters }) {
             className={`max-w-[92%] rounded-xl px-3 py-2 text-sm leading-relaxed ${
               message.role === 'assistant'
                 ? 'bg-emerald-100 text-emerald-900'
-                : 'ms-auto bg-emerald-600 text-white'
+                : 'ms-auto bg-emerald-600 text-slate-900'
             }`}
           >
             {message.text}
@@ -206,7 +206,7 @@ function AICoachChat({ career, profile, semesters }) {
         />
         <button
           type="submit"
-          className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-500"
+          className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-slate-900 transition hover:bg-emerald-500"
         >
           {labels.send}
         </button>
