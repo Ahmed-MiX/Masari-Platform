@@ -1,17 +1,42 @@
-import odt from 'odt'
+import JSZip from 'jszip'
 
 export async function extractTextFromODT(buffer) {
   try {
-    // Convert buffer to string for odt package
-    const odtString = buffer.toString('latin1')
+    const zip = await JSZip.loadAsync(buffer)
     
-    // Create odt document from buffer
-    const doc = await odt.loadFromString(odtString)
+    // ODT files contain content.xml with the main text
+    if (!zip.files['content.xml']) {
+      throw new Error('Invalid ODT file: missing content.xml')
+    }
     
-    // Extract text content
-    const text = await doc.getText()
+    const contentXml = await zip.file('content.xml').async('string')
     
-    return text || ''
+    // Extract text from XML tags
+    // ODT uses <text:p> for paragraphs and <text:h> for headings
+    const textContent = []
+    
+    // Match paragraph and heading tags
+    const paragraphRegex = /<text:p[^>]*>(.*?)<\/text:p>/gs
+    const headingRegex = /<text:h[^>]*>(.*?)<\/text:h>/gs
+    
+    let match
+    
+    while ((match = paragraphRegex.exec(contentXml)) !== null) {
+      // Remove inner XML tags, keep only text
+      const text = match[1].replace(/<[^>]+>/g, ' ')
+      if (text.trim()) {
+        textContent.push(text.trim())
+      }
+    }
+    
+    while ((match = headingRegex.exec(contentXml)) !== null) {
+      const text = match[1].replace(/<[^>]+>/g, ' ')
+      if (text.trim()) {
+        textContent.push(text.trim())
+      }
+    }
+    
+    return textContent.join('\n') || ''
   } catch (error) {
     console.error('ODT extraction error:', error.message)
     throw new Error(`Failed to extract text from ODT: ${error.message}`)
@@ -29,8 +54,6 @@ export function validateODTFile(buffer) {
       return false
     }
     
-    // Try to load as ODT
-    odt.loadFromString(buffer.toString('latin1'))
     return true
   } catch {
     return false
