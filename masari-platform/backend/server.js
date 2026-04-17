@@ -5,9 +5,10 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { analyzeCourseFileContent, analyzeRoadmapSelection, analyzeSkillGap } from "./analysisEngine.js";
-import { extractTextFromCourseFile, extractSkillsFromText } from "./courseFileParser.js";
+import { extractTextFromCourseFile, extractSkillsFromText, validateCurriculumFile } from "./courseFileParser.js";
 import { getAllFields, getAllMajors, getFullRoadmapData, getRoadmapsForMajor } from "./sqliteRoadmapService.js";
 import { analyzeCurriculum } from "./curriculumAnalyzer.js";
+import { generateRoadmapFromCurriculum } from "./opencodeService.js";
 
 const app = express();
 const PORT = Number(process.env.AI_BACKEND_PORT || 8787);
@@ -540,6 +541,80 @@ app.get("/api/roadmaps/field/:fieldId/major/:majorId", (req, res) => {
     res.status(400).json({
       ok: false,
       error: error instanceof Error ? error.message : 'Failed to analyze curriculum',
+    });
+  }
+});
+
+app.post("/api/roadmaps/generate", upload.array("files", 10), async (req, res) => {
+  const jobId = crypto.randomUUID();
+  
+  try {
+    const { field, major, language } = req.body;
+    
+    if (!field || !major) {
+      return res.status(400).json({ ok: false, error: 'Missing field or major' });
+    }
+    
+    if (!req.files || req.files.length === 0) {
+      return res.status(400).json({ ok: false, error: 'No files uploaded' });
+    }
+    
+    // Validate each file
+    for (const file of req.files) {
+      const ext = path.extname(file.originalname).toLowerCase().slice(1);
+      const content = await fs.promises.readFile(file.path);
+      
+      const isValid = await validateCurriculumFile(content, ext)
+      if (!isValid) {
+        // Cleanup invalid file
+        safeUnlink(file.path)
+        return res.status(400).json({ 
+          ok: false, 
+          error: `Invalid file content: ${file.originalname}. Please upload actual curriculum documents.` 
+        });
+      }
+    }
+    
+    // Extract text from all files
+    let curriculumText = '';
+    for (const file of req.files) {
+      const ext = path.extname(file.originalname).toLowerCase().slice(1);
+      const content = await fs.promises.readFile(file.path);
+      
+      const text = await extractTextFromCourseFile({ 
+        buffer: content, 
+        mimetype: file.mimetype, 
+        originalname: file.originalname 
+      });
+      
+      curriculumText += text + '\n\n';
+      
+      // Delete file immediately after processing
+      safeUnlink(file.path);
+    }
+    
+    // Generate roadmap with AI
+    const roadmap = await generateRoadmapFromCurriculum({
+      field,
+      major,
+      curriculum: curriculumText,
+      language: language || 'en'
+    });
+    
+    res.json({ ok: true, roadmap, jobId });
+    
+  } catch (error) {
+    console.error('AI roadmap generation failed:', error);
+    
+    // Cleanup uploaded files on error
+    if (req.files) {
+      req.files.forEach(f => safeUnlink(f.path));
+    }
+    
+    res.status(500).json({ 
+      ok: false, 
+      error: error.message,
+      supportEmail: 'support@masari.edu.sa'
     });
   }
 });

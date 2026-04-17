@@ -242,4 +242,38 @@ export const guestDataService = {
     guestDataService.saveGuestData(updatedData);
     return updatedData;
   },
+
+  // Save AI-generated roadmap
+  saveAiRoadmap(fieldId, major, roadmap) {
+    const existingData = this.getGuestData() || {};
+    const updatedData = {
+      ...existingData,
+      aiRoadmaps: {
+        ...existingData.aiRoadmaps,
+        [`${fieldId}_${major}`]: {
+          ...roadmap,
+          cachedAt: Date.now()
+        }
+      }
+    };
+    guestDataService.saveGuestData(updatedData);
+    return updatedData;
+  },
+
+  // Get cached AI roadmap
+  getAiRoadmap(fieldId, major) {
+    const data = this.getGuestData();
+    return data?.aiRoadmaps?.[`${fieldId}_${major}`] || null;
+  },
+
+  // Clear specific AI roadmap cache
+  clearAiRoadmap(fieldId, major) {
+    const existingData = this.getGuestData() || {};
+    const updatedData = { ...existingData };
+    if (updatedData.aiRoadmaps) {
+      delete updatedData.aiRoadmaps[`${fieldId}_${major}`];
+    }
+    guestDataService.saveGuestData(updatedData);
+    return updatedData;
+  },
 };

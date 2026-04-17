@@ -91,11 +91,17 @@ export function extractSkillsFromText(text) {
   return unique(skills);
 }
 
+import { extractTextFromODT, validateODTFile } from './odtParser.js'
+
 async function parsePdf(buffer) {
   const mod = await import("pdf-parse");
   const pdfParse = mod.default || mod;
   const result = await pdfParse(decodeBuffer(buffer));
   return cleanText(result.text);
+}
+
+async function parseOdt(buffer) {
+  return extractTextFromODT(buffer)
 }
 
 async function parseDocx(buffer) {
@@ -138,9 +144,56 @@ export async function extractTextFromCourseFile({ buffer, mimetype = "", origina
     throw new Error("Legacy .ppt files are not supported yet. Please save/export the file as .pptx and upload again.");
   }
 
+  if (ext === "odt" || mime.includes("opendocument")) {
+    return parseOdt(buffer)
+  }
+
   if (mime.startsWith("text/") || ext === "txt" || ext === "md" || ext === "csv") {
     return cleanText(Buffer.from(buffer).toString("utf8"));
   }
 
-  throw new Error("Unsupported file type. Use PDF, DOCX, PPT or PPTX, TXT, MD, or CSV.");
+  throw new Error("Unsupported file type. Use PDF, DOCX, DOC, ODT, PPTX, TXT, MD, or CSV.");
+}
+
+// Curriculum keyword validation (English and Arabic)
+const CURRICULUM_KEYWORDS_EN = [
+  'course', 'curriculum', 'semester', 'credit', 'university', 'major',
+  'program', 'degree', 'study', 'plan', 'description', 'prerequisite',
+  'hour', 'week', 'lecture', 'lab', 'tutorial'
+]
+
+const CURRICULUM_KEYWORDS_AR = [
+  'مقرر', 'منهج', 'فصل', 'ساعة', 'جامعة', 'تخصص',
+  'برنامج', 'درجة', 'دراسة', 'خطة', 'وصف', 'متطلب',
+  'محاضرة', 'معمل', 'أسبوع'
+]
+
+export async function validateCurriculumFile(buffer, ext) {
+  try {
+    let sampleText = ''
+    
+    // Extract small sample for validation
+    if (ext === 'pdf') {
+      const mod = await import("pdf-parse")
+      const pdfParse = mod.default || mod
+      const result = await pdfParse(decodeBuffer(buffer))
+      sampleText = result.text.slice(0, 500).toLowerCase()
+    } else if (ext === 'docx' || ext === 'doc') {
+      const result = await mammoth.extractRawText({ buffer: decodeBuffer(buffer) })
+      sampleText = result.value.slice(0, 500).toLowerCase()
+    } else if (ext === 'odt') {
+      sampleText = (await extractTextFromODT(buffer)).slice(0, 500).toLowerCase()
+    } else {
+      sampleText = Buffer.from(buffer).toString('utf8').slice(0, 500).toLowerCase()
+    }
+    
+    // Check for curriculum keywords
+    const hasEnglishKeywords = CURRICULUM_KEYWORDS_EN.some(k => sampleText.includes(k))
+    const hasArabicKeywords = CURRICULUM_KEYWORDS_AR.some(k => sampleText.includes(k))
+    
+    return hasEnglishKeywords || hasArabicKeywords
+  } catch (error) {
+    console.error('File validation error:', error.message)
+    return false
+  }
 }
