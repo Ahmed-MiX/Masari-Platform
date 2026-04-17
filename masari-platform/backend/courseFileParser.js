@@ -94,10 +94,14 @@ export function extractSkillsFromText(text) {
 import { extractTextFromODT, validateODTFile } from './odtParser.js'
 
 async function parsePdf(buffer) {
-  const mod = await import("pdf-parse");
-  const pdfParse = mod.default || mod;
-  const result = await pdfParse(decodeBuffer(buffer));
-  return cleanText(result.text);
+  const { PDFParse } = await import("pdf-parse");
+  const parser = new PDFParse({ data: decodeBuffer(buffer) });
+  try {
+    const result = await parser.getText();
+    return cleanText(result.text);
+  } finally {
+    await parser.destroy();
+  }
 }
 
 async function parseOdt(buffer) {
@@ -174,10 +178,14 @@ export async function validateCurriculumFile(buffer, ext) {
     
     // Extract small sample for validation
     if (ext === 'pdf') {
-      const mod = await import("pdf-parse")
-      const pdfParse = mod.default || mod
-      const result = await pdfParse(decodeBuffer(buffer))
-      sampleText = result.text.slice(0, 500).toLowerCase()
+      const { PDFParse } = await import("pdf-parse")
+      const parser = new PDFParse({ data: decodeBuffer(buffer) })
+      try {
+        const result = await parser.getText()
+        sampleText = result.text.slice(0, 500).toLowerCase()
+      } finally {
+        await parser.destroy()
+      }
     } else if (ext === 'docx' || ext === 'doc') {
       const result = await mammoth.extractRawText({ buffer: decodeBuffer(buffer) })
       sampleText = result.value.slice(0, 500).toLowerCase()

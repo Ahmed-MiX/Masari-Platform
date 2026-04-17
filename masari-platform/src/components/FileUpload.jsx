@@ -1,45 +1,83 @@
 import { useState } from 'react'
 import { useLanguage } from '../hooks/useLanguage'
 
-function FileUpload({ onUpload, maxFiles = 10, maxSize = 20 * 1024 * 1024 }) {
+function FileUpload({ onUpload, maxFiles = 10, maxSize = 20 * 1024 * 1024, onFilesChange }) {
   const { t, isArabic } = useLanguage()
   const [dragActive, setDragActive] = useState(false)
   const [selectedFiles, setSelectedFiles] = useState([])
+  const [error, setError] = useState('')
   
   const handleDrop = (e) => {
     e.preventDefault()
     setDragActive(false)
+    setError('')
     
     const files = Array.from(e.dataTransfer.files)
+    const validFiles = files.filter(file => {
+      const ext = file.name.split('.').pop().toLowerCase()
+      const validExts = ['pdf', 'doc', 'docx', 'odt']
+      if (!validExts.includes(ext)) {
+        setError(
+          isArabic 
+            ? `الملف "${file.name}" غير مدعوم. الصيغ المدعومة: PDF, DOC, DOCX, ODT`
+            : `File "${file.name}" has unsupported format. Supported: PDF, DOC, DOCX, ODT`
+        )
+        return false
+      }
+      if (file.size > maxSize) {
+        setError(
+          isArabic 
+            ? `الملف "${file.name}" أكبر من 20MB`
+            : `File "${file.name}" exceeds 20MB limit`
+        )
+        return false
+      }
+      return true
+    })
+    
+    if (validFiles.length === 0 && files.length > 0) {
+      return
+    }
+    
+    const updatedFiles = [...selectedFiles, ...validFiles].slice(0, maxFiles)
+    setSelectedFiles(updatedFiles)
+    if (onFilesChange) {
+      onFilesChange(updatedFiles)
+    }
+  }
+  
+  const handleFileInput = (e) => {
+    setError('')
+    const files = Array.from(e.target.files)
     const validFiles = files.filter(file => {
       const ext = file.name.split('.').pop().toLowerCase()
       const validExts = ['pdf', 'doc', 'docx', 'odt']
       return validExts.includes(ext) && file.size <= maxSize
     })
     
-    if (validFiles.length !== files.length) {
-      const rejected = files.length - validFiles.length
-      alert(
-        isArabic 
-          ? `تم رفض ${rejected} ملف. الصيغ المدعومة: PDF, DOC, DOCX, ODT (الحد الأقصى 20MB)`
-          : `${rejected} file(s) were rejected. Supported: PDF, DOC, DOCX, ODT (max 20MB)`
-      )
+    const updatedFiles = [...selectedFiles, ...validFiles].slice(0, maxFiles)
+    setSelectedFiles(updatedFiles)
+    if (onFilesChange) {
+      onFilesChange(updatedFiles)
     }
-    
-    setSelectedFiles(prev => [...prev, ...validFiles].slice(0, maxFiles))
-  }
-  
-  const handleFileInput = (e) => {
-    const files = Array.from(e.target.files)
-    setSelectedFiles(prev => [...prev, ...files].slice(0, maxFiles))
   }
   
   const removeFile = (index) => {
-    setSelectedFiles(prev => prev.filter((_, i) => i !== index))
+    const updatedFiles = selectedFiles.filter((_, i) => i !== index)
+    setSelectedFiles(updatedFiles)
+    if (onFilesChange) {
+      onFilesChange(updatedFiles)
+    }
   }
   
   return (
     <div className="space-y-4">
+      {error && (
+        <div className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-700">
+          {error}
+        </div>
+      )}
+      
       <div
         onDrop={handleDrop}
         onDragOver={(e) => { e.preventDefault(); setDragActive(true) }}

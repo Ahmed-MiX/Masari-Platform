@@ -180,3 +180,54 @@ export function getCoursesForMajor(majorId) {
   `);
   return stmt.all(majorId);
 }
+
+export function getMajorRecommendation(fieldId) {
+  const database = getDb();
+  const stmt = database.prepare(`
+    SELECT 
+      r.id,
+      r.field_id,
+      r.major_id,
+      r.gap_rating,
+      r.alignment_rating,
+      m.name as major_name
+    FROM roadmaps r
+    JOIN majors m ON r.major_id = m.id
+    WHERE r.field_id = ?
+    ORDER BY r.alignment_rating DESC, r.gap_rating ASC
+  `);
+  
+  const roadmaps = stmt.all(fieldId);
+  
+  if (roadmaps.length === 0) {
+    return null;
+  }
+  
+  // Calculate score for each major: alignment * 0.7 + (1 - gap) * 0.3
+  const scored = roadmaps.map(r => ({
+    ...r,
+    score: r.alignment_rating * 0.7 + (1 - r.gap_rating) * 0.3
+  }));
+  
+  // Sort by score descending
+  scored.sort((a, b) => b.score - a.score);
+  
+  const recommended = scored[0];
+  const alternative = scored[1];
+  
+  return {
+    recommended: {
+      major: recommended.major_name,
+      alignment: recommended.alignment_rating,
+      gap: recommended.gap_rating,
+      score: recommended.score
+    },
+    alternative: alternative ? {
+      major: alternative.major_name,
+      alignment: alternative.alignment_rating,
+      gap: alternative.gap_rating,
+      score: alternative.score
+    } : null,
+    reason: `Based on alignment rating (${Math.round(recommended.alignment_rating * 100)}%) and gap analysis (${Math.round(recommended.gap_rating * 100)}% gaps)`
+  };
+}

@@ -6,9 +6,11 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { analyzeCourseFileContent, analyzeRoadmapSelection, analyzeSkillGap } from "./analysisEngine.js";
 import { extractTextFromCourseFile, extractSkillsFromText, validateCurriculumFile } from "./courseFileParser.js";
-import { getAllFields, getAllMajors, getFullRoadmapData, getRoadmapsForMajor } from "./sqliteRoadmapService.js";
+import { getAllFields, getAllMajors, getFullRoadmapData, getRoadmapsForMajor, getMajorRecommendation } from "./sqliteRoadmapService.js";
 import { analyzeCurriculum } from "./curriculumAnalyzer.js";
-import { generateRoadmapFromCurriculum } from "./opencodeService.js";
+import { generateRoadmapFromCurriculum, generateRoadmapForMajorWithAI } from "./opencodeService.js";
+import { hasCurriculumFile } from "./curriculumFileLoader.js";
+import { getCachedRoadmap, saveRoadmapToCache, clearRoadmapCache, getCacheStats } from "./aiRoadmapCache.js";
 
 const app = express();
 const PORT = Number(process.env.AI_BACKEND_PORT || 8787);
@@ -532,11 +534,169 @@ app.get("/api/roadmaps/major/:majorId/fields", (req, res) => {
   }
 });
 
-app.get("/api/roadmaps/field/:fieldId/major/:majorId", (req, res) => {
+app.post("/api/roadmaps/recommend-major", async (req, res) => {
+  try {
+    const { fieldId } = req.body;
+    
+    if (!fieldId) {
+      return res.status(400).json({
+        ok: false,
+        error: 'fieldId is required',
+      });
+    }
+    
+    const recommendation = getMajorRecommendation(Number(fieldId));
+    
+    if (!recommendation) {
+      return res.status(404).json({
+        ok: false,
+        error: 'No major recommendation available for this field',
+      });
+    }
+    
+    res.json({
+      ok: true,
+      recommendation,
+    });
+  } catch (error) {
+    res.status(500).json({
+      ok: false,
+      error: error instanceof Error ? error.message : 'Failed to get major recommendation',
+    });
+  }
+});
+
+app.get("/api/roadmaps/field/:fieldId/major/:majorId", async (req, res) => {
   try {
     const { fieldId, majorId } = req.params;
+    const { major, fieldName, language = 'en' } = req.query;
+    
+    // Set extended timeout for AI generation (120 seconds)
+    res.setTimeout(120000);
+    
+    // AI-First: Try to generate with AI if major name is provided and curriculum file exists
+    if (major && hasCurriculumFile(major)) {
+      // Check cache first
+      const cachedRoadmap = getCachedRoadmap(fieldId, major, language);
+      if (cachedRoadmap) {
+        console.log(`[API] ✓ Cache hit for field=${fieldId}, major=${major} (access #${cachedRoadmap.accessCount})`);
+        return res.json({
+          ok: true,
+          source: 'ai-cache',
+          data: {
+            roadmap: {
+              field: { id: Number(fieldId), name: fieldName || 'Unknown' },
+              major: { id: Number(majorId), name: major },
+              ratings: {
+                gap: cachedRoadmap.gap_rating,
+                alignment: cachedRoadmap.alignment_rating,
+                gapPercent: Math.round(cachedRoadmap.gap_rating * 100),
+                alignmentPercent: Math.round(cachedRoadmap.alignment_rating * 100),
+              },
+            },
+            curriculum: {
+              totalCourses: cachedRoadmap.courses?.length || 0,
+              courses: (cachedRoadmap.courses || []).map((course, index) => ({
+                id: index,
+                code: course.code,
+                name: course.name,
+                description: course.description || '',
+                explanation: course.explanation,
+                skills: course.skills || [],
+                semester: course.semester,
+              })),
+              skillCoverage: [],
+            },
+            externals: {
+              total: cachedRoadmap.externals?.length || 0,
+              resources: (cachedRoadmap.externals || []).map((ext, index) => ({
+                id: index,
+                name: ext.name,
+                explanation: ext.explanation,
+                type: ext.type,
+              })),
+            },
+            recommendations: cachedRoadmap.recommendations || [],
+          },
+        });
+      }
+      
+      try {
+        console.log(`[API] AI-first: Generating roadmap for field=${fieldId}, major=${major}`);
+        
+        // Set AI generation timeout
+        const AI_TIMEOUT = 120000; // 120 seconds
+        
+        const roadmap = await Promise.race([
+          generateRoadmapForMajorWithAI({
+            field: fieldName || 'Unknown Field',
+            major,
+            language,
+          }),
+          new Promise((_, reject) => 
+            setTimeout(() => reject(new Error('AI generation timeout after 120s')), AI_TIMEOUT)
+          ),
+        ]);
+        
+        console.log(`[API] ✓ AI generation successful for ${major}`);
+        
+        // Save to cache
+        saveRoadmapToCache(fieldId, major, fieldName || 'Unknown', roadmap, language);
+        
+        // Return AI-generated roadmap with metadata
+        return res.json({
+          ok: true,
+          source: 'ai-generated',
+          data: {
+            roadmap: {
+              field: { id: Number(fieldId), name: fieldName || 'Unknown' },
+              major: { id: Number(majorId), name: major },
+              ratings: {
+                gap: roadmap.gap_rating,
+                alignment: roadmap.alignment_rating,
+                gapPercent: Math.round(roadmap.gap_rating * 100),
+                alignmentPercent: Math.round(roadmap.alignment_rating * 100),
+              },
+            },
+            curriculum: {
+              totalCourses: roadmap.courses.length,
+              courses: roadmap.courses.map((course, index) => ({
+                id: index,
+                code: course.code,
+                name: course.name,
+                description: course.description || '',
+                explanation: course.explanation,
+                skills: course.skills || [],
+                semester: course.semester,
+              })),
+              skillCoverage: [],
+            },
+            externals: {
+              total: roadmap.externals.length,
+              resources: roadmap.externals.map((ext, index) => ({
+                id: index,
+                name: ext.name,
+                explanation: ext.explanation,
+                type: ext.type,
+              })),
+            },
+            recommendations: roadmap.recommendations,
+          },
+        });
+      } catch (aiError) {
+        // AI failed, fall back to database
+        console.warn(`[API] ✗ AI generation failed for ${major}, falling back to database:`, aiError.message);
+        console.warn(`[API] Error stack:`, aiError.stack);
+      }
+    }
+    
+    // Database fallback
+    console.log(`[API] Using database fallback for field=${fieldId}, major=${majorId}`);
     const result = analyzeCurriculum(Number(fieldId), Number(majorId));
-    res.json(result);
+    res.json({
+      ...result,
+      source: 'database',
+    });
   } catch (error) {
     res.status(400).json({
       ok: false,
@@ -555,6 +715,28 @@ app.post("/api/roadmaps/generate", upload.array("files", 10), async (req, res) =
       return res.status(400).json({ ok: false, error: 'Missing field or major' });
     }
     
+    // Check if this is a CS/CE major with stored curriculum
+    if (hasCurriculumFile(major)) {
+      console.log(`[API] Using stored curriculum for ${major}`);
+      try {
+        const roadmap = await generateRoadmapForMajorWithAI({
+          field,
+          major,
+          language: language || 'en',
+        });
+        
+        return res.json({ 
+          ok: true, 
+          roadmap, 
+          jobId,
+          source: 'ai-with-stored-curriculum',
+        });
+      } catch (aiError) {
+        console.warn(`[API] AI with stored curriculum failed, processing uploaded files:`, aiError.message);
+      }
+    }
+    
+    // Process uploaded files
     if (!req.files || req.files.length === 0) {
       return res.status(400).json({ ok: false, error: 'No files uploaded' });
     }
@@ -617,6 +799,55 @@ app.post("/api/roadmaps/generate", upload.array("files", 10), async (req, res) =
       supportEmail: 'support@masari.edu.sa'
     });
   }
+});
+
+// Clear AI cache for specific field/major
+app.post("/api/roadmaps/clear-cache", (req, res) => {
+  try {
+    const { fieldId, majorName, language = 'en' } = req.body;
+    
+    if (!fieldId || !majorName) {
+      return res.status(400).json({
+        ok: false,
+        error: 'fieldId and majorName are required',
+      });
+    }
+    
+    const cleared = clearRoadmapCache(fieldId, majorName, language);
+    
+    res.json({
+      ok: true,
+      cleared,
+      message: cleared ? 'Cache cleared successfully' : 'No cache found to clear',
+    });
+  } catch (error) {
+    res.status(500).json({
+      ok: false,
+      error: error.message,
+    });
+  }
+});
+
+// Get cache statistics
+app.get("/api/roadmaps/cache-stats", (req, res) => {
+  try {
+    const stats = getCacheStats();
+    
+    res.json({
+      ok: true,
+      stats,
+    });
+  } catch (error) {
+    res.status(500).json({
+      ok: false,
+      error: error.message,
+    });
+  }
+});
+
+// Test route
+app.get("/api/test-route", (req, res) => {
+  res.json({ ok: true, message: 'Test route works!' });
 });
 
 app.listen(PORT, () => {

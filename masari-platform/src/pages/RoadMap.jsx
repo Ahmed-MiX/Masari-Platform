@@ -3,10 +3,12 @@ import { useNavigate } from 'react-router-dom'
 import { useLanguage } from '../hooks/useLanguage.jsx'
 import { getCurrentUser } from '../services/auth'
 import { guestDataService } from '../services/guestDataService'
-import { fetchFields, fetchMajors, fetchRoadmapsForMajor, fetchCurriculumAnalysis } from '../services/roadmapDataService'
+import { fetchFields, fetchMajors, fetchCurriculumAnalysis } from '../services/roadmapDataService'
 import { generateAIRoadmap, saveAiRoadmapToCache, getAiRoadmapFromCache } from '../services/aiRoadmapService'
 import FileUpload from '../components/FileUpload'
 import AILoadingState from '../components/AILoadingState'
+import MajorRecommendation from '../components/MajorRecommendation'
+import SemesterTree from '../components/SemesterTree'
 
 // Quiz category mapping for each field
 const fieldToCategory = {
@@ -106,7 +108,6 @@ function RoadMap() {
   const [majors, setMajors] = useState([])
   const [selectedMajor, setSelectedMajor] = useState('')
   const [selectedField, setSelectedField] = useState(null)
-  const [roadmaps, setRoadmaps] = useState([])
   const [curriculumData, setCurriculumData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -126,6 +127,10 @@ function RoadMap() {
   const [aiGenerating, setAiGenerating] = useState(false)
   const [aiRoadmap, setAiRoadmap] = useState(null)
   const [aiError, setAiError] = useState('')
+  const [showRecommendation, setShowRecommendation] = useState(false)
+  const [loadingMode, setLoadingMode] = useState('files')
+  const [showAllFields, setShowAllFields] = useState(false)
+  const [collapsedSemesters, setCollapsedSemesters] = useState([])
 
   // Get questions from translations
   const questions = useMemo(() => {
@@ -156,7 +161,7 @@ function RoadMap() {
         setFields(fieldsData)
         setMajors(majorsData)
         
-        // Load cached AI roadmap if exists
+        // Load cached quiz result if exists
         const cachedQuizResult = guestData?.quiz?.result
         if (cachedQuizResult) {
           setQuizResult(cachedQuizResult)
@@ -170,29 +175,69 @@ function RoadMap() {
     loadData()
   }, [])
 
-  useEffect(() => {
-    if (!selectedMajor) return
-
-    async function loadRoadmaps() {
-      try {
-        const roadmapData = await fetchRoadmapsForMajor(selectedMajor)
-        setRoadmaps(roadmapData)
-      } catch (err) {
-        setError(err.message)
+  const handleSelectField = (field) => {
+    setSelectedField(field)
+    // Check if user has a major from profile
+    if (userProfile.major) {
+      setHasMajor(true)
+      setUserMajor(userProfile.major)
+      // Auto-load if it's CS or CE
+      const majorOption = MAJOR_OPTIONS.find(m => m.value === userProfile.major)
+      if (majorOption?.inDatabase) {
+        loadPrecomputedRoadmap(userProfile.major)
+      } else {
+        setPhase('upload')
       }
+    } else {
+      // No major - show recommendation first
+      setShowRecommendation(true)
+      setPhase('majorSelect')
     }
-    loadRoadmaps()
-  }, [selectedMajor])
-
-  const handleSelectField = (roadmap) => {
-    setSelectedField(roadmap)
-    setPhase('majorSelect')
   }
 
   const handleBack = () => {
     setSelectedField(null)
     setCurriculumData(null)
     setAiRoadmap(null)
+  }
+
+  const handleRegenerateWithAI = async () => {
+    if (!selectedField || !userMajor) return;
+    
+    setAiGenerating(true)
+    setPhase('aiLoading')
+    
+    try {
+      // Clear cache first
+      await fetch(`/api/roadmaps/clear-cache`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fieldId: selectedField.id,
+          majorName: userMajor,
+          language: isArabic ? 'ar' : 'en',
+        }),
+      });
+      
+      // Regenerate with AI
+      const analysis = await fetchCurriculumAnalysis(
+        selectedField.id,
+        MAJOR_OPTIONS.find(m => m.value === userMajor)?.dbId || 1,
+        {
+          fieldName: selectedField.name,
+          majorName: userMajor,
+          language: isArabic ? 'ar' : 'en',
+        }
+      );
+      
+      setCurriculumData(analysis)
+      setPhase('roadmapView')
+    } catch (err) {
+      setAiError(err.message)
+      setPhase('roadmapView')
+    } finally {
+      setAiGenerating(false)
+    }
   }
 
   const handleBackToFields = () => {
@@ -202,15 +247,22 @@ function RoadMap() {
     setPhase('fieldSelect')
   }
 
-  const handleBackToMajor = () => {
-    setSelectedMajor('')
-    setRoadmaps([])
-    setPhase('quizOffer')
-    setQuizStep(0)
-    setQuizAnswers({})
-    setQuizSelectedOption('')
+  const handleToggleSemester = (semester) => {
+    setCollapsedSemesters(prev => 
+      prev.includes(semester) 
+        ? prev.filter(s => s !== semester)
+        : [...prev, semester]
+    )
+  }
+
+  const handleBackToStart = () => {
+    setSelectedField(null)
+    setCurriculumData(null)
+    setAiRoadmap(null)
     setHasMajor(false)
     setUserMajor('')
+    setShowRecommendation(false)
+    setPhase('quizOffer')
   }
 
   // Submit quiz answer
@@ -241,75 +293,60 @@ function RoadMap() {
     setQuizSelectedOption(newAnswers[step + 1] || '')
   }
 
-  // Calculate field score based on quiz result and DB ratings
-  const calculateFieldScore = (roadmap) => {
+  // Calculate field score based on quiz result
+  const calculateFieldScore = (field) => {
     const quizCategory = quizResult || guestData?.quiz?.result
     
     if (!quizCategory) {
-      // No quiz taken, use DB ratings only
-      return 0.5 * roadmap.alignment_rating + 0.5 * (1 - roadmap.gap_rating)
+      // No quiz taken, return neutral score
+      return 0.5
     }
 
-    const fieldCategory = fieldToCategory[roadmap.field_name] || 'C'
+    const fieldCategory = fieldToCategory[field.name] || 'C'
     const quizScore = quizCategoryWeights[quizCategory]?.[fieldCategory] ?? 0.3
-    const dbScore = 0.5 * roadmap.alignment_rating + 0.5 * (1 - roadmap.gap_rating)
     
-    // Combined: 40% quiz + 60% DB
-    return 0.4 * quizScore + 0.6 * dbScore
+    return quizScore
   }
 
-  // Sort roadmaps by score
-  const sortedRoadmaps = useMemo(() => {
-    if (!roadmaps.length) return []
+  // Sort fields by score
+  const sortedFields = useMemo(() => {
+    if (!fields.length) return []
     
-    const scored = roadmaps.map(roadmap => ({
-      ...roadmap,
-      score: calculateFieldScore(roadmap),
+    const scored = fields.map(field => ({
+      ...field,
+      score: calculateFieldScore(field),
     }))
     
     return scored.sort((a, b) => b.score - a.score)
-  }, [roadmaps, quizResult])
+  }, [fields, quizResult])
 
-  // Show top 10 in career list
-  const topRoadmaps = sortedRoadmaps.slice(0, 10)
+  // Show top 10 or all fields based on user choice
+  const topFields = sortedFields.slice(0, 10)
+  const displayedFields = quizResult || showAllFields ? sortedFields : topFields
 
-  const getGapLabel = (gapRating) => {
-    if (gapRating < 0.33) return t('roadmap.lowGap')
-    if (gapRating < 0.66) return t('roadmap.mediumGap')
-    return t('roadmap.highGap')
-  }
-
-  const getAlignmentLabel = (alignmentRating) => {
-    if (alignmentRating < 0.33) return t('roadmap.lowAlignment')
-    if (alignmentRating < 0.66) return t('roadmap.mediumAlignment')
-    return t('roadmap.highAlignment')
-  }
-
-  const getGapColor = (gapRating) => {
-    if (gapRating < 0.33) return 'text-emerald-600 bg-emerald-50'
-    if (gapRating < 0.66) return 'text-amber-600 bg-amber-50'
-    return 'text-rose-600 bg-rose-50'
-  }
-
-  const getAlignmentColor = (alignmentRating) => {
-    if (alignmentRating > 0.66) return 'text-emerald-600 bg-emerald-50'
-    if (alignmentRating > 0.33) return 'text-amber-600 bg-amber-50'
-    return 'text-rose-600 bg-rose-50'
-  }
-
-  const getScoreColor = (score) => {
-    if (score > 0.7) return 'text-emerald-600 bg-emerald-50'
-    if (score > 0.4) return 'text-amber-600 bg-amber-50'
-    return 'text-rose-600 bg-rose-50'
-  }
-
-  // Load precomputed roadmap for CS/CE
+  // Load roadmap with AI-first approach (database fallback)
   const loadPrecomputedRoadmap = async (majorName) => {
     try {
       const majorOption = MAJOR_OPTIONS.find(m => m.value === majorName)
-      if (!majorOption?.inDatabase) return
+      if (!majorOption?.inDatabase) {
+        setPhase('upload')
+        return
+      }
       
-      const analysis = await fetchCurriculumAnalysis(selectedField.field_id, majorOption.dbId)
+      setLoadingMode('curriculum')
+      setPhase('aiLoading')
+      
+      const analysis = await fetchCurriculumAnalysis(
+        selectedField.id, 
+        majorOption.dbId,
+        {
+          fieldName: selectedField.name,
+          majorName: majorOption.value,
+          language: isArabic ? 'ar' : 'en',
+        }
+      )
+      
+      console.log(`[RoadMap] Loaded roadmap from ${analysis.source || 'database'}`)
       setCurriculumData(analysis)
       setPhase('roadmapView')
     } catch (err) {
@@ -320,11 +357,12 @@ function RoadMap() {
   // Handle AI roadmap generation
   const handleAIRoadmapGeneration = async (files) => {
     setAiGenerating(true)
+    setLoadingMode('files')
+    setPhase('aiLoading')
     setAiError('')
     setUploadedFiles(files)
     
     try {
-      const majorOption = MAJOR_OPTIONS.find(m => m.value === userMajor)
       const fieldId = selectedField.id
       
       // Check cache first
@@ -337,7 +375,7 @@ function RoadMap() {
       
       // Generate new roadmap
       const roadmap = await generateAIRoadmap({
-        field: selectedField.field_name,
+        field: selectedField.name,
         major: userMajor,
         files,
         language: isArabic ? 'ar' : 'en'
@@ -351,6 +389,7 @@ function RoadMap() {
       setPhase('roadmapView')
     } catch (error) {
       setAiError(error.message)
+      setPhase('upload')
     } finally {
       setAiGenerating(false)
     }
@@ -366,6 +405,29 @@ function RoadMap() {
     } else {
       setPhase('upload')
     }
+  }
+
+  const handleAcceptRecommendation = (recommendedMajor) => {
+    setHasMajor(true)
+    setUserMajor(recommendedMajor)
+    setShowRecommendation(false)
+    const majorOption = MAJOR_OPTIONS.find(m => m.value === recommendedMajor)
+    if (majorOption?.inDatabase) {
+      setSelectedMajor(String(majorOption.dbId))
+      loadPrecomputedRoadmap(recommendedMajor)
+    }
+  }
+
+  const handleDeclineRecommendation = () => {
+    setShowRecommendation(false)
+  }
+
+  const handleBackToMajor = () => {
+    setUserMajor('')
+    setUploadedFiles([])
+    setAiError('')
+    setShowRecommendation(false)
+    setPhase('majorSelect')
   }
 
   if (loading) {
@@ -493,12 +555,24 @@ function RoadMap() {
               <h2 className="text-xl font-bold text-slate-900">
                 {quizResult ? t('roadmap.closestCareers') : t('roadmap.selectField')}
               </h2>
-              <button
-                onClick={() => setPhase('quizOffer')}
-                className="rounded-lg border border-masari-accent px-3 py-1 text-sm text-slate-700 hover:bg-slate-50"
-              >
-                {t('roadmap.retakeQuiz')}
-              </button>
+              <div className="flex gap-2">
+                {!quizResult && sortedFields.length > 10 && (
+                  <button
+                    onClick={() => setShowAllFields(!showAllFields)}
+                    className="rounded-lg border border-masari-accent px-3 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    {showAllFields 
+                      ? (isArabic ? 'عرض الأفضل ١٠' : 'Show Top 10') 
+                      : (isArabic ? 'عرض الكل' : 'Show All Fields')}
+                  </button>
+                )}
+                <button
+                  onClick={() => setPhase('quizOffer')}
+                  className="rounded-lg border border-masari-accent px-3 py-1 text-sm text-slate-700 hover:bg-slate-50"
+                >
+                  {t('roadmap.retakeQuiz')}
+                </button>
+              </div>
             </div>
 
             {quizResult && (
@@ -509,34 +583,38 @@ function RoadMap() {
               </div>
             )}
 
+            {!quizResult && !showAllFields && (
+              <div className="mb-4 rounded-xl bg-blue-50 border border-blue-200 p-3 text-sm text-blue-800">
+                <span className="font-semibold">💡</span> {isArabic ? 'عرض أفضل ١٠ مجالات. اضغط على "عرض الكل" لرؤية جميع المجالات.' : 'Showing top 10 fields. Click "Show All Fields" to see all 53 career fields.'}
+              </div>
+            )}
+
             <div className="grid gap-4 md:grid-cols-2">
-              {topRoadmaps.map((roadmap, index) => (
+              {displayedFields.map((field, index) => (
                 <button
-                  key={roadmap.id}
-                  onClick={() => handleSelectField(roadmap)}
+                  key={field.id}
+                  onClick={() => handleSelectField(field)}
                   className="group masari-card p-5 cursor-pointer text-left transition-all duration-300 hover:-translate-y-1 hover:shadow-card-hover animate-fadeUp"
                   style={{ animationDelay: `${(index + 2) * 80}ms` }}
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
                       <h3 className="font-bold text-slate-900 group-hover:text-masari-primary transition-colors">
-                        {roadmap.field_name}
+                        {field.name}
                       </h3>
                       <p className="mt-2 text-sm text-slate-600 line-clamp-2">
-                        {roadmap.introduction}
+                        {field.introduction}
                       </p>
                     </div>
-                    <div className={`ml-3 rounded-full px-3 py-1 text-sm font-bold ${getScoreColor(roadmap.score)}`}>
-                      {Math.round(roadmap.score * 100)}%
-                    </div>
-                  </div>
-                  <div className="mt-3 flex gap-2">
-                    <span className={`rounded-full px-2 py-1 text-xs font-semibold ${getGapColor(roadmap.gap_rating)}`}>
-                      {getGapLabel(roadmap.gap_rating)}
-                    </span>
-                    <span className={`rounded-full px-2 py-1 text-xs font-semibold ${getAlignmentColor(roadmap.alignment_rating)}`}>
-                      {getAlignmentLabel(roadmap.alignment_rating)}
-                    </span>
+                    {quizResult && (
+                      <div className={`ml-3 rounded-full px-3 py-1 text-sm font-bold ${
+                        field.score > 0.7 ? 'text-emerald-600 bg-emerald-50' :
+                        field.score > 0.4 ? 'text-amber-600 bg-amber-50' :
+                        'text-rose-600 bg-rose-50'
+                      }`}>
+                        {Math.round(field.score * 100)}%
+                      </div>
+                    )}
                   </div>
                 </button>
               ))}
@@ -557,49 +635,87 @@ function RoadMap() {
               {isArabic ? 'عودة' : 'Back'}
             </button>
 
-            <h2 className="text-xl font-bold text-slate-900">{t('roadmap.hasMajor')}</h2>
-            
-            <div className="mt-4 flex flex-wrap gap-3">
-              <button
-                onClick={() => setHasMajor(true)}
-                className={`rounded-xl px-5 py-2 font-semibold transition ${
-                  hasMajor === true
-                    ? 'bg-masari-primary text-white'
-                    : 'border border-masari-accent text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                {t('roadmap.yesHasMajor')}
-              </button>
-              <button
-                onClick={() => setHasMajor(false)}
-                className={`rounded-xl px-5 py-2 font-semibold transition ${
-                  hasMajor === false
-                    ? 'bg-masari-primary text-white'
-                    : 'border border-masari-accent text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                {t('roadmap.noMajor')}
-              </button>
-            </div>
+            {!userProfile.major ? (
+              <>
+                {showRecommendation ? (
+                  <>
+                    <h2 className="text-xl font-bold text-slate-900 mb-4">{t('roadmap.recommendedMajorForYou')}</h2>
+                    <MajorRecommendation
+                      fieldId={selectedField.id}
+                      onAccept={handleAcceptRecommendation}
+                      onDecline={handleDeclineRecommendation}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <h2 className="text-xl font-bold text-slate-900 mb-4">{t('roadmap.selectYourMajor')}</h2>
+                    <div className="mt-4">
+                      <label className="block text-sm font-semibold text-slate-700 mb-2">
+                        {t('roadmap.selectMajor')}
+                      </label>
+                      <select
+                        onChange={(e) => handleMajorSelection(e.target.value)}
+                        value={userMajor}
+                        className="w-full max-w-md rounded-xl border border-masari-border bg-white px-4 py-2.5 text-slate-900 focus:border-masari-primary focus:outline-none focus:ring-2 focus:ring-masari-primary/20"
+                      >
+                        <option value="">{isArabic ? 'اختر التخصص' : 'Select your major'}</option>
+                        {MAJOR_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {isArabic ? option.label_ar : option.label_en}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <h2 className="text-xl font-bold text-slate-900">{t('roadmap.hasMajor')}</h2>
+                
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <button
+                    onClick={() => setHasMajor(true)}
+                    className={`rounded-xl px-5 py-2 font-semibold transition ${
+                      hasMajor === true
+                        ? 'bg-masari-primary text-white'
+                        : 'border border-masari-accent text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    {t('roadmap.yesHasMajor')}
+                  </button>
+                  <button
+                    onClick={() => setHasMajor(false)}
+                    className={`rounded-xl px-5 py-2 font-semibold transition ${
+                      hasMajor === false
+                        ? 'bg-masari-primary text-white'
+                        : 'border border-masari-accent text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    {t('roadmap.noMajor')}
+                  </button>
+                </div>
 
-            {hasMajor && (
-              <div className="mt-4">
-                <label className="block text-sm font-semibold text-slate-700 mb-2">
-                  {t('roadmap.selectMajor')}
-                </label>
-                <select
-                  onChange={(e) => handleMajorSelection(e.target.value)}
-                  value={userMajor}
-                  className="w-full max-w-md rounded-xl border border-masari-border bg-white px-4 py-2.5 text-slate-900 focus:border-masari-primary focus:outline-none focus:ring-2 focus:ring-masari-primary/20"
-                >
-                  <option value="">{isArabic ? 'اختر التخصص' : 'Select your major'}</option>
-                  {MAJOR_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {isArabic ? option.label_ar : option.label_en}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                {hasMajor && (
+                  <div className="mt-4">
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">
+                      {t('roadmap.selectMajor')}
+                    </label>
+                    <select
+                      onChange={(e) => handleMajorSelection(e.target.value)}
+                      value={userMajor}
+                      className="w-full max-w-md rounded-xl border border-masari-border bg-white px-4 py-2.5 text-slate-900 focus:border-masari-primary focus:outline-none focus:ring-2 focus:ring-masari-primary/20"
+                    >
+                      <option value="">{isArabic ? 'اختر التخصص' : 'Select your major'}</option>
+                      {MAJOR_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {isArabic ? option.label_ar : option.label_en}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
@@ -627,7 +743,7 @@ function RoadMap() {
         {/* AI Loading State */}
         {phase === 'aiLoading' && (
           <div className="animate-fadeUp [animation-delay:160ms]">
-            <AILoadingState />
+            <AILoadingState mode={loadingMode} />
           </div>
         )}
 
@@ -663,65 +779,92 @@ function RoadMap() {
         {/* Curriculum View or AI Roadmap View */}
         {(phase === 'roadmapView') && (curriculumData || aiRoadmap) && (
           <div className="animate-fadeUp [animation-delay:160ms]">
-            {/* Back Button */}
-            <button
-              onClick={handleBack}
-              className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-masari-primary"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M19 12H5M12 19l-7-7 7-7"/>
-              </svg>
-              {isArabic ? 'عودة' : 'Back'}
-            </button>
+            {/* Header with Back and Regenerate Buttons */}
+            <div className="flex items-center justify-between mb-4">
+              <button
+                onClick={handleBack}
+                className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-masari-primary"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M19 12H5M12 19l-7-7 7-7"/>
+                </svg>
+                {isArabic ? 'عودة' : 'Back'}
+              </button>
+              
+              {/* Regenerate with AI Button */}
+              {curriculumData?.source === 'ai-cache' && (
+                <button
+                  onClick={handleRegenerateWithAI}
+                  disabled={aiGenerating}
+                  className="inline-flex items-center gap-2 rounded-xl bg-masari-primary/10 px-4 py-2 text-sm font-semibold text-masari-primary hover:bg-masari-primary/20 disabled:opacity-50"
+                >
+                  <svg className={`h-4 w-4 ${aiGenerating ? 'animate-spin' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+                  </svg>
+                  {isArabic ? 'إعادة التوليد بالذكاء الاصطناعي' : 'Regenerate with AI'}
+                </button>
+              )}
+            </div>
 
             {/* Field Info */}
             <div className="rounded-2xl border border-masari-border bg-white p-6 mb-6">
-              <h2 className="text-2xl font-bold text-slate-900">
-                {curriculumData?.roadmap.field.name || aiRoadmap?.field?.name || selectedField?.field_name}
-              </h2>
-              <p className="mt-2 text-slate-600">
-                <span className="font-semibold">{t('roadmap.fieldIntroduction')}:</span> {curriculumData?.roadmap.field.introduction || aiRoadmap?.field?.introduction || selectedField?.introduction}
-              </p>
-              <p className="mt-2 text-slate-600">
-                <span className="font-semibold">{t('roadmap.whyImportant')}:</span> {curriculumData?.roadmap.field.whyImportant || aiRoadmap?.field?.whyImportant || selectedField?.why_important}
-              </p>
+              <div className="flex items-start justify-between">
+                <div className="flex-1">
+                  <h2 className="text-2xl font-bold text-slate-900">
+                    {curriculumData?.roadmap.field.name || aiRoadmap?.field?.name || selectedField?.name}
+                  </h2>
+                  <p className="mt-2 text-slate-600">
+                    <span className="font-semibold">{t('roadmap.fieldIntroduction')}:</span> {curriculumData?.roadmap.field.introduction || aiRoadmap?.field?.introduction || selectedField?.introduction}
+                  </p>
+                  <p className="mt-2 text-slate-600">
+                    <span className="font-semibold">{t('roadmap.whyImportant')}:</span> {curriculumData?.roadmap.field.whyImportant || aiRoadmap?.field?.whyImportant || selectedField?.why_important}
+                  </p>
+                </div>
+                
+                {/* Source Badge */}
+                {curriculumData?.source && (
+                  <div className={`ml-4 rounded-full px-3 py-1 text-xs font-semibold ${
+                    curriculumData.source === 'ai-generated' ? 'bg-emerald-100 text-emerald-700' :
+                    curriculumData.source === 'ai-cache' ? 'bg-blue-100 text-blue-700' :
+                    'bg-gray-100 text-gray-700'
+                  }`}>
+                    {curriculumData.source === 'ai-generated' ? '✨ AI Generated' :
+                     curriculumData.source === 'ai-cache' ? '⚡ AI Cached' :
+                     '💾 Database'}
+                  </div>
+                )}
+              </div>
 
               {/* Ratings */}
               <div className="mt-4 flex gap-4">
-                <div className={`rounded-xl px-4 py-2 ${getGapColor(curriculumData?.roadmap.ratings.gap || aiRoadmap?.gap_rating || 0)}`}>
+                <div className={`rounded-xl px-4 py-2 ${
+                  (curriculumData?.roadmap.ratings.gap || aiRoadmap?.gap_rating || 0) < 0.33 ? 'text-emerald-600 bg-emerald-50' :
+                  (curriculumData?.roadmap.ratings.gap || aiRoadmap?.gap_rating || 0) < 0.66 ? 'text-amber-600 bg-amber-50' :
+                  'text-rose-600 bg-rose-50'
+                }`}>
                   <p className="text-xs font-semibold">{t('roadmap.gapRating')}</p>
                   <p className="text-lg font-bold">{Math.round((curriculumData?.roadmap.ratings.gapPercent || aiRoadmap?.gap_rating * 100 || 0))}%</p>
                 </div>
-                <div className={`rounded-xl px-4 py-2 ${getAlignmentColor(curriculumData?.roadmap.ratings.alignment || aiRoadmap?.alignment_rating || 0)}`}>
+                <div className={`rounded-xl px-4 py-2 ${
+                  (curriculumData?.roadmap.ratings.alignment || aiRoadmap?.alignment_rating || 0) > 0.66 ? 'text-emerald-600 bg-emerald-50' :
+                  (curriculumData?.roadmap.ratings.alignment || aiRoadmap?.alignment_rating || 0) > 0.33 ? 'text-amber-600 bg-amber-50' :
+                  'text-rose-600 bg-rose-50'
+                }`}>
                   <p className="text-xs font-semibold">{t('roadmap.alignmentRating')}</p>
                   <p className="text-lg font-bold">{Math.round((curriculumData?.roadmap.ratings.alignmentPercent || aiRoadmap?.alignment_rating * 100 || 0))}%</p>
                 </div>
               </div>
             </div>
 
-            {/* Courses */}
-            <div className="rounded-2xl border border-masari-border bg-white p-6 mb-6">
-              <h3 className="text-xl font-bold text-slate-900 mb-4">
-                {t('roadmap.curriculumCourses')} ({curriculumData?.curriculum.totalCourses || aiRoadmap?.courses?.length || 0})
-              </h3>
-              <div className="grid gap-3 md:grid-cols-2">
-                {(curriculumData?.curriculum.courses || aiRoadmap?.courses || []).map((course, index) => (
-                  <div key={course.id || index} className="rounded-xl border border-slate-200 p-4 hover:border-masari-primary transition-colors">
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <p className="font-bold text-slate-900">{course.code || `Course ${index + 1}`}</p>
-                        <p className="text-sm text-slate-600">{course.name}</p>
-                      </div>
-                    </div>
-                    {course.explanation && (
-                      <p className="mt-2 text-xs text-slate-500">
-                        {course.explanation}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
+            {/* Semester Tree */}
+            <SemesterTree
+              courses={curriculumData?.curriculum.courses || aiRoadmap?.courses || []}
+              collapsedSemesters={collapsedSemesters}
+              onToggleSemester={handleToggleSemester}
+              onCourseClick={(course) => console.log('Course clicked:', course)}
+              isArabic={isArabic}
+              t={t}
+            />
 
             {/* External Resources */}
             {(curriculumData?.externals.total || aiRoadmap?.externals?.length) > 0 && (
@@ -781,7 +924,7 @@ function RoadMap() {
           </div>
         )}
 
-        {/* Initial State - No Major Selected */}
+        {/* Initial State - Quiz Offer */}
         {phase === 'quizOffer' && (
           <div className="animate-fadeUp [animation-delay:160ms] rounded-2xl border border-masari-border bg-white p-8 text-center">
             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="mx-auto text-slate-400 mb-4">
