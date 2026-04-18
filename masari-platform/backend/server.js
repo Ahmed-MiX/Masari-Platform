@@ -6,11 +6,11 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { analyzeCourseFileContent, analyzeRoadmapSelection, analyzeSkillGap } from "./analysisEngine.js";
 import { extractTextFromCourseFile, extractSkillsFromText, validateCurriculumFile } from "./courseFileParser.js";
-import { getAllFields, getAllMajors, getFullRoadmapData, getRoadmapsForMajor, getMajorRecommendation, closeDb } from "./sqliteRoadmapService.js";
+import { getAllFields, getAllMajors, getFullRoadmapData, getRoadmapsForMajor, getMajorRecommendation } from "./sqliteRoadmapService.js";
 import { analyzeCurriculum } from "./curriculumAnalyzer.js";
 import { generateRoadmapFromCurriculum, generateRoadmapForMajorWithAI } from "./opencodeService.js";
 import { hasCurriculumFile } from "./curriculumFileLoader.js";
-import { getCachedRoadmap, saveRoadmapToCache, clearRoadmapCache, getCacheStats, closeCacheDb } from "./aiRoadmapCache.js";
+import { getCachedRoadmap, saveRoadmapToCache, clearRoadmapCache, getCacheStats } from "./aiRoadmapCache.js";
 
 const app = express();
 const PORT = Number(process.env.AI_BACKEND_PORT || 8787);
@@ -850,34 +850,6 @@ app.get("/api/test-route", (req, res) => {
   res.json({ ok: true, message: 'Test route works!' });
 });
 
-const server = app.listen(PORT, () => {
+app.listen(PORT, () => {
   console.log(`Masari AI backend running on http://localhost:${PORT}`);
 });
-
-// [PATCH-002] Graceful shutdown — close all SQLite connections before exit
-function gracefulShutdown(signal) {
-  console.log(`\n[Server] Received ${signal}. Shutting down gracefully...`);
-  
-  // Close HTTP server first (stop accepting new requests)
-  server.close(() => {
-    console.log('[Server] HTTP server closed.');
-    
-    // Close databases in order: write-capable first, then read-only
-    closeCacheDb();   // ai_roadmap_cache.db (read-write) — most critical
-    closeDb();        // roadmap_data.db (read-only)
-    
-    console.log('[Server] All database connections closed. Goodbye.');
-    process.exit(0);
-  });
-  
-  // Force exit after 5 seconds if graceful shutdown hangs
-  setTimeout(() => {
-    console.error('[Server] Forced shutdown after timeout.');
-    closeCacheDb();
-    closeDb();
-    process.exit(1);
-  }, 5000);
-}
-
-process.on('SIGINT', () => gracefulShutdown('SIGINT'));
-process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));

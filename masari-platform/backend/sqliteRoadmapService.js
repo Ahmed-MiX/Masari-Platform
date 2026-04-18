@@ -15,20 +15,6 @@ function getDb() {
   return db;
 }
 
-// [PATCH-002] Graceful shutdown — close readonly DB connection
-export function closeDb() {
-  if (db) {
-    try {
-      db.close();
-      db = null;
-      console.log('[SQLite/Roadmap] Database connection closed gracefully.');
-    } catch (err) {
-      console.error('[SQLite/Roadmap] Error closing database:', err.message);
-    }
-  }
-}
-
-
 export function getAllFields() {
   const database = getDb();
   const stmt = database.prepare(`

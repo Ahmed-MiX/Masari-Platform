@@ -12,7 +12,7 @@ const majorIcons = {
 function Fields() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { t, isArabic, tMajor } = useLanguage()
+  const { t, isArabic } = useLanguage()
   const suggestions = location.state?.suggestions || []
 
   const handleSelectMajor = (major) => {
@@ -54,7 +54,7 @@ function Fields() {
                   onClick={() => handleSelectMajor(sugg)}
                 >
                   <div className="flex items-center justify-between">
-                    <p className="font-bold text-slate-900">{tMajor(sugg)}</p>
+                    <p className="font-bold text-slate-900">{sugg}</p>
                     <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${
                       index === 0 ? 'bg-emerald-200 text-emerald-800' :
                       index === 1 ? 'bg-amber-200 text-amber-800' :
@@ -84,7 +84,7 @@ function Fields() {
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={iconPath}/></svg>
                 </div>
                 <div className="flex-1">
-                  <p className="font-bold text-slate-900 group-hover:text-masari-primary transition-colors">{tMajor(major)}</p>
+                  <p className="font-bold text-slate-900 group-hover:text-masari-primary transition-colors">{major}</p>
                   <p className="mt-0.5 text-sm text-slate-500">{isArabic ? 'اضغط للمتابعة' : 'Click to view roadmap'}</p>
                 </div>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-slate-300 group-hover:text-masari-primary transition-all group-hover:translate-x-1"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
