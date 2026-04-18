@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { extractTextFromCourseFile } from './courseFileParser.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const STATIC_DIR = path.resolve(__dirname, '../../static');
+const STATIC_DIR = process.env.STATIC_DIR || path.resolve(__dirname, '../../static');
 
 const CURRICULUM_FILES = {
   'Computer Science': 'computer-science-curriculum.pdf',

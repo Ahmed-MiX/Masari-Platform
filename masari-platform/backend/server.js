@@ -3,7 +3,9 @@ import cors from "cors";
 import multer from "multer";
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import crypto from "node:crypto";
+import { config as dotenvConfig } from "dotenv";
 import { analyzeCourseFileContent, analyzeRoadmapSelection, analyzeSkillGap } from "./analysisEngine.js";
 import { extractTextFromCourseFile, extractSkillsFromText, validateCurriculumFile } from "./courseFileParser.js";
 import { getAllFields, getAllMajors, getFullRoadmapData, getRoadmapsForMajor, getMajorRecommendation } from "./sqliteRoadmapService.js";
@@ -11,14 +13,21 @@ import { analyzeCurriculum } from "./curriculumAnalyzer.js";
 import { generateRoadmapFromCurriculum, generateRoadmapForMajorWithAI } from "./opencodeService.js";
 import { hasCurriculumFile } from "./curriculumFileLoader.js";
 import { getCachedRoadmap, saveRoadmapToCache, clearRoadmapCache, getCacheStats } from "./aiRoadmapCache.js";
+import { validateEnvironment } from "./startupValidator.js";
+
+// Load .env from project root (one level up from backend/)
+dotenvConfig({ path: path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..', '.env') });
+
+// --- STARTUP VALIDATION ---
+validateEnvironment();
 
 const app = express();
 const PORT = Number(process.env.AI_BACKEND_PORT || 8787);
 const OLLAMA_URL = process.env.OLLAMA_URL || "http://127.0.0.1:11434/api/generate";
 const OLLAMA_MODEL = process.env.OLLAMA_MODEL || "qwen3:8b";
 
-// --- PROBLEM 1 FIX: Disk-based upload to prevent V8 Heap exhaustion ---
-const UPLOAD_DIR = path.resolve("tmp", "masari-uploads");
+// --- Disk-based upload using OS temp directory (cross-platform) ---
+const UPLOAD_DIR = path.join(os.tmpdir(), "masari-uploads");
 if (!fs.existsSync(UPLOAD_DIR)) {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 }
@@ -66,7 +75,14 @@ setInterval(() => {
   }
 }, 60_000);
 
-app.use(cors());
+// --- DYNAMIC CORS: Reads CORS_ORIGIN from .env, falls back to allow-all in development ---
+const corsOptions = {
+  origin: process.env.CORS_ORIGIN
+    ? process.env.CORS_ORIGIN.split(',')
+    : true, // true = reflect request origin (accept all, for development)
+  credentials: true,
+};
+app.use(cors(corsOptions));
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", (_req, res) => {

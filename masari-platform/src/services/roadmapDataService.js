@@ -1,7 +1,9 @@
+import { apiFetch } from './apiClient';
+
 const API_BASE = '/api/roadmaps';
 
 export async function fetchFields() {
-  const response = await fetch(`${API_BASE}/fields`);
+  const response = await apiFetch(`${API_BASE}/fields`);
   const json = await response.json();
   if (!response.ok || !json.ok) {
     throw new Error(json.error || 'Failed to fetch fields');
@@ -10,7 +12,7 @@ export async function fetchFields() {
 }
 
 export async function fetchMajors() {
-  const response = await fetch(`${API_BASE}/majors`);
+  const response = await apiFetch(`${API_BASE}/majors`);
   const json = await response.json();
   if (!response.ok || !json.ok) {
     throw new Error(json.error || 'Failed to fetch majors');
@@ -19,7 +21,7 @@ export async function fetchMajors() {
 }
 
 export async function fetchRoadmapsForMajor(majorId) {
-  const response = await fetch(`${API_BASE}/major/${majorId}/fields`);
+  const response = await apiFetch(`${API_BASE}/major/${majorId}/fields`);
   const json = await response.json();
   if (!response.ok || !json.ok) {
     throw new Error(json.error || 'Failed to fetch roadmaps');
@@ -37,7 +39,7 @@ export async function fetchCurriculumAnalysis(fieldId, majorId, options = {}) {
   if (language) params.append('language', language);
   
   const queryString = params.toString() ? `?${params.toString()}` : '';
-  const response = await fetch(`${API_BASE}/field/${fieldId}/major/${majorId}${queryString}`);
+  const response = await apiFetch(`${API_BASE}/field/${fieldId}/major/${majorId}${queryString}`);
   const json = await response.json();
   if (!response.ok || !json.ok) {
     throw new Error(json.error || 'Failed to fetch curriculum analysis');

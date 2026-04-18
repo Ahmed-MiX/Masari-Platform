@@ -1,11 +1,7 @@
+import { apiFetch, apiPost, apiPostForm } from './apiClient';
+
 export async function analyzeStudentGap(payload) {
-  const response = await fetch("/api/ai/analyze-gap", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
+  const response = await apiPost("/api/ai/analyze-gap", payload);
 
   const json = await response.json();
   if (!response.ok || !json.ok) {
@@ -16,13 +12,7 @@ export async function analyzeStudentGap(payload) {
 }
 
 export async function analyzeRoadmapSelection(payload) {
-  const response = await fetch('/api/ai/roadmap-analysis', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(payload),
-  })
+  const response = await apiPost('/api/ai/roadmap-analysis', payload)
 
   const json = await response.json()
   if (!response.ok || !json.ok) {
@@ -42,10 +32,7 @@ export async function analyzeCourseFile(payload) {
   formData.append('useLlmExtraction', payload.useLlmExtraction === false ? 'false' : 'true')
   formData.append('marketRequirements', JSON.stringify(payload.marketRequirements || []))
 
-  const response = await fetch('/api/ai/analyze-course-file', {
-    method: 'POST',
-    body: formData,
-  })
+  const response = await apiPostForm('/api/ai/analyze-course-file', formData)
 
   const json = await response.json()
   if (!response.ok || !json.ok) {
@@ -67,10 +54,7 @@ export async function analyzeCourseFilesBatch(payload) {
   formData.append('useLlmExtraction', payload.useLlmExtraction === false ? 'false' : 'true')
   formData.append('marketRequirements', JSON.stringify(payload.marketRequirements || []))
 
-  const response = await fetch('/api/ai/analyze-course-files-batch', {
-    method: 'POST',
-    body: formData,
-  })
+  const response = await apiPostForm('/api/ai/analyze-course-files-batch', formData)
 
   const json = await response.json()
   if (!response.ok || !json.ok) {

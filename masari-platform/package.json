@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite",
     "server": "node backend/server.js",
+    "dev:all": "npx -y concurrently -n FE,BE -c cyan,green \"npm run dev\" \"npm run server\"",
     "build": "vite build",
+    "start": "node backend/server.js",
+    "start:server": "node backend/server.js",
     "lint": "eslint .",
     "preview": "vite preview"
   },

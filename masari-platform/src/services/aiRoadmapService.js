@@ -1,3 +1,5 @@
+import { apiFetch, apiPost, apiPostForm } from './apiClient';
+
 export async function generateAIRoadmap(payload) {
   const formData = new FormData()
   formData.append('field', payload.field)
@@ -10,10 +12,7 @@ export async function generateAIRoadmap(payload) {
     })
   }
   
-  const response = await fetch('/api/roadmaps/generate', {
-    method: 'POST',
-    body: formData,
-  })
+  const response = await apiPostForm('/api/roadmaps/generate', formData)
   
   const json = await response.json()
   if (!response.ok || !json.ok) {
@@ -43,13 +42,7 @@ export function clearAiRoadmapFromCache(fieldId, major) {
 }
 
 export async function fetchMajorRecommendation(fieldId) {
-  const response = await fetch('/api/roadmaps/recommend-major', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ fieldId }),
-  })
+  const response = await apiPost('/api/roadmaps/recommend-major', { fieldId })
   const json = await response.json()
   if (!response.ok || !json.ok) {
     throw new Error(json.error || 'Failed to get major recommendation')
