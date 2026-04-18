@@ -100,7 +100,7 @@ const MAJOR_OPTIONS = [
 
 function RoadMap() {
   const navigate = useNavigate()
-  const { t, isArabic } = useLanguage()
+  const { t, isArabic, tField, tMajor, tFieldIntro, tFieldWhy } = useLanguage()
   const authUser = getCurrentUser()
   const guestData = guestDataService.getGuestData()
 
@@ -184,7 +184,7 @@ function RoadMap() {
       // Auto-load if it's CS or CE
       const majorOption = MAJOR_OPTIONS.find(m => m.value === userProfile.major)
       if (majorOption?.inDatabase) {
-        loadPrecomputedRoadmap(userProfile.major)
+        loadPrecomputedRoadmap(userProfile.major, field)
       } else {
         setPhase('upload')
       }
@@ -325,7 +325,7 @@ function RoadMap() {
   const displayedFields = quizResult || showAllFields ? sortedFields : topFields
 
   // Load roadmap with AI-first approach (database fallback)
-  const loadPrecomputedRoadmap = async (majorName) => {
+  const loadPrecomputedRoadmap = async (majorName, currentField = selectedField) => {
     try {
       const majorOption = MAJOR_OPTIONS.find(m => m.value === majorName)
       if (!majorOption?.inDatabase) {
@@ -337,10 +337,10 @@ function RoadMap() {
       setPhase('aiLoading')
       
       const analysis = await fetchCurriculumAnalysis(
-        selectedField.id, 
+        currentField.id, 
         majorOption.dbId,
         {
-          fieldName: selectedField.name,
+          fieldName: currentField.name,
           majorName: majorOption.value,
           language: isArabic ? 'ar' : 'en',
         }
@@ -350,7 +350,8 @@ function RoadMap() {
       setCurriculumData(analysis)
       setPhase('roadmapView')
     } catch (err) {
-      setError(err.message)
+      setAiError(err.message)
+      setPhase('upload')
     }
   }
 
@@ -600,10 +601,10 @@ function RoadMap() {
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
                       <h3 className="font-bold text-slate-900 group-hover:text-masari-primary transition-colors">
-                        {field.name}
+                        {tField(field.name)}
                       </h3>
                       <p className="mt-2 text-sm text-slate-600 line-clamp-2">
-                        {field.introduction}
+                        {tFieldIntro(field.name, field.introduction)}
                       </p>
                     </div>
                     {quizResult && (
@@ -811,13 +812,13 @@ function RoadMap() {
               <div className="flex items-start justify-between">
                 <div className="flex-1">
                   <h2 className="text-2xl font-bold text-slate-900">
-                    {curriculumData?.roadmap.field.name || aiRoadmap?.field?.name || selectedField?.name}
+                    {tField(curriculumData?.roadmap.field.name || aiRoadmap?.field?.name || selectedField?.name)}
                   </h2>
                   <p className="mt-2 text-slate-600">
-                    <span className="font-semibold">{t('roadmap.fieldIntroduction')}:</span> {curriculumData?.roadmap.field.introduction || aiRoadmap?.field?.introduction || selectedField?.introduction}
+                    <span className="font-semibold">{t('roadmap.fieldIntroduction')}:</span> {tFieldIntro(curriculumData?.roadmap.field.name || aiRoadmap?.field?.name || selectedField?.name, curriculumData?.roadmap.field.introduction || aiRoadmap?.field?.introduction || selectedField?.introduction)}
                   </p>
                   <p className="mt-2 text-slate-600">
-                    <span className="font-semibold">{t('roadmap.whyImportant')}:</span> {curriculumData?.roadmap.field.whyImportant || aiRoadmap?.field?.whyImportant || selectedField?.why_important}
+                    <span className="font-semibold">{t('roadmap.whyImportant')}:</span> {tFieldWhy(curriculumData?.roadmap.field.name || aiRoadmap?.field?.name || selectedField?.name, curriculumData?.roadmap.field.whyImportant || aiRoadmap?.field?.whyImportant || selectedField?.why_important)}
                   </p>
                 </div>
                 

@@ -12,7 +12,7 @@ const majorIcons = {
 function Fields() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { t, isArabic } = useLanguage()
+  const { t, isArabic, tMajor } = useLanguage()
   const suggestions = location.state?.suggestions || []
 
   const handleSelectMajor = (major) => {
@@ -54,7 +54,7 @@ function Fields() {
                   onClick={() => handleSelectMajor(sugg)}
                 >
                   <div className="flex items-center justify-between">
-                    <p className="font-bold text-slate-900">{sugg}</p>
+                    <p className="font-bold text-slate-900">{tMajor(sugg)}</p>
                     <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${
                       index === 0 ? 'bg-emerald-200 text-emerald-800' :
                       index === 1 ? 'bg-amber-200 text-amber-800' :
