@@ -5,6 +5,7 @@ import { getCurrentUser } from '../services/auth'
 import { guestDataService } from '../services/guestDataService'
 import { fetchFields, fetchMajors, fetchCurriculumAnalysis } from '../services/roadmapDataService'
 import { generateAIRoadmap, saveAiRoadmapToCache, getAiRoadmapFromCache } from '../services/aiRoadmapService'
+import { apiPost } from '../services/apiClient'
 import FileUpload from '../components/FileUpload'
 import AILoadingState from '../components/AILoadingState'
 import MajorRecommendation from '../components/MajorRecommendation'
@@ -209,14 +210,10 @@ function RoadMap() {
     
     try {
       // Clear cache first
-      await fetch(`/api/roadmaps/clear-cache`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fieldId: selectedField.id,
-          majorName: userMajor,
-          language: isArabic ? 'ar' : 'en',
-        }),
+      await apiPost('/api/roadmaps/clear-cache', {
+        fieldId: selectedField.id,
+        majorName: userMajor,
+        language: isArabic ? 'ar' : 'en',
       });
       
       // Regenerate with AI

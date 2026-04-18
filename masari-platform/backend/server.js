@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import crypto from "node:crypto";
+import { fileURLToPath } from "node:url";
 import { config as dotenvConfig } from "dotenv";
 import { analyzeCourseFileContent, analyzeRoadmapSelection, analyzeSkillGap } from "./analysisEngine.js";
 import { extractTextFromCourseFile, extractSkillsFromText, validateCurriculumFile } from "./courseFileParser.js";
@@ -16,7 +17,8 @@ import { getCachedRoadmap, saveRoadmapToCache, clearRoadmapCache, getCacheStats 
 import { validateEnvironment } from "./startupValidator.js";
 
 // Load .env from project root (one level up from backend/)
-dotenvConfig({ path: path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..', '.env') });
+const __serverDir = path.dirname(fileURLToPath(import.meta.url));
+dotenvConfig({ path: path.resolve(__serverDir, '..', '.env') });
 
 // --- STARTUP VALIDATION ---
 validateEnvironment();
@@ -101,25 +103,33 @@ async function generateOllamaSummary(result) {
     "Give a compact 4-week study plan.",
   ].join("\n");
 
-  const response = await fetch(OLLAMA_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: OLLAMA_MODEL,
-      prompt,
-      stream: false,
-      options: {
-        temperature: 0.2,
-      },
-    }),
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 60000); // 60s timeout
 
-  if (!response.ok) {
-    throw new Error(`Ollama failed: ${response.status}`);
+  try {
+    const response = await fetch(OLLAMA_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: OLLAMA_MODEL,
+        prompt,
+        stream: false,
+        options: {
+          temperature: 0.2,
+        },
+      }),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      throw new Error(`Ollama failed: ${response.status}`);
+    }
+
+    const json = await response.json();
+    return json.response || "";
+  } finally {
+    clearTimeout(timeout);
   }
-
-  const json = await response.json();
-  return json.response || "";
 }
 
 function toBoolean(value, fallback = true) {
@@ -187,37 +197,45 @@ async function extractCourseInsightsWithOllama({ text, major, category, courseNa
     compactText,
   ].join("\n");
 
-  const response = await fetch(OLLAMA_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: OLLAMA_MODEL,
-      prompt,
-      stream: false,
-      format: "json",
-      options: {
-        temperature: 0.1,
-      },
-    }),
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 90000); // 90s timeout for extraction
 
-  if (!response.ok) {
-    throw new Error(`Ollama extraction failed: ${response.status}`);
+  try {
+    const response = await fetch(OLLAMA_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: OLLAMA_MODEL,
+        prompt,
+        stream: false,
+        format: "json",
+        options: {
+          temperature: 0.1,
+        },
+      }),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      throw new Error(`Ollama extraction failed: ${response.status}`);
+    }
+
+    const json = await response.json();
+    const parsed = safeJsonParseFromText(json.response || "");
+    if (!parsed || typeof parsed !== "object") {
+      throw new Error("Ollama returned non-JSON extraction payload");
+    }
+
+    return {
+      inferredCourseTitle: String(parsed.inferredCourseTitle || "").trim(),
+      confidencePercent: Number(parsed.confidencePercent || 0),
+      skills: Array.isArray(parsed.skills) ? parsed.skills.map((item) => String(item || "").trim()).filter(Boolean) : [],
+      topics: Array.isArray(parsed.topics) ? parsed.topics.map((item) => String(item || "").trim()).filter(Boolean) : [],
+      evidence: Array.isArray(parsed.evidence) ? parsed.evidence : [],
+    };
+  } finally {
+    clearTimeout(timeout);
   }
-
-  const json = await response.json();
-  const parsed = safeJsonParseFromText(json.response || "");
-  if (!parsed || typeof parsed !== "object") {
-    throw new Error("Ollama returned non-JSON extraction payload");
-  }
-
-  return {
-    inferredCourseTitle: String(parsed.inferredCourseTitle || "").trim(),
-    confidencePercent: Number(parsed.confidencePercent || 0),
-    skills: Array.isArray(parsed.skills) ? parsed.skills.map((item) => String(item || "").trim()).filter(Boolean) : [],
-    topics: Array.isArray(parsed.topics) ? parsed.topics.map((item) => String(item || "").trim()).filter(Boolean) : [],
-    evidence: Array.isArray(parsed.evidence) ? parsed.evidence : [],
-  };
 }
 
 app.post("/api/ai/analyze-gap", async (req, res) => {
