@@ -382,9 +382,10 @@ function RoadMap() {
         language: isArabic ? 'ar' : 'en'
       })
       
-      // Save to cache
+      // Save to cache (Layer 1: localStorage via aiRoadmapService)
+      // [PATCH-004] Removed redundant guestDataService.saveAiRoadmap()
+      // — write-only, never read. Layer 3 (SQLite) handles server-side caching.
       saveAiRoadmapToCache(fieldId, userMajor, roadmap)
-      guestDataService.saveAiRoadmap(fieldId, userMajor, roadmap)
       
       setAiRoadmap(roadmap)
       setPhase('roadmapView')

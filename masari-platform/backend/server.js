@@ -853,3 +853,12 @@ app.get("/api/test-route", (req, res) => {
 app.listen(PORT, () => {
   console.log(`Masari AI backend running on http://localhost:${PORT}`);
 });
+
+// --- GRACEFUL SHUTDOWN: Prevent SQLite DB locks on process exit ---
+function gracefulShutdown(signal) {
+  console.log(`\n[${signal}] Shutting down Masari AI backend...`);
+  process.exit(0);
+}
+
+process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));

@@ -84,7 +84,7 @@ function Fields() {
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={iconPath}/></svg>
                 </div>
                 <div className="flex-1">
-                  <p className="font-bold text-slate-900 group-hover:text-masari-primary transition-colors">{major}</p>
+                  <p className="font-bold text-slate-900 group-hover:text-masari-primary transition-colors">{tMajor(major)}</p>
                   <p className="mt-0.5 text-sm text-slate-500">{isArabic ? 'اضغط للمتابعة' : 'Click to view roadmap'}</p>
                 </div>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-slate-300 group-hover:text-masari-primary transition-all group-hover:translate-x-1"><path d="M5 12h14M12 5l7 7-7 7"/></svg>

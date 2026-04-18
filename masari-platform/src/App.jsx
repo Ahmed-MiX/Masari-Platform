@@ -11,8 +11,6 @@ import Dashboard from "./pages/Dashboard";
 import JobDetails from "./pages/JobDetails";
 import Roadmap from "./pages/RoadMap";
 import CourseAnalysis from "./pages/CourseAnalysis";
-import Assessment from "./pages/Assessment";
-import InterestAssessment from "./pages/InterestAssessment";
 import Fields from "./pages/Fields";
 import { getCurrentUser, logoutUser } from "./services/auth";
 import { LanguageProvider, useLanguage } from "./hooks/useLanguage.jsx";
