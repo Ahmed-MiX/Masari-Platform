@@ -579,7 +579,7 @@ function RoadMap() {
 
             {quizResult && (
               <div className="mb-4 rounded-xl bg-masari-primary/10 p-3 text-sm">
-                <span className="font-semibold">{isArabic ? 'نتيجتك:' : 'Your result:'}</span> {answerToCategory[quizResult] || 'Mixed'}
+                <span className="font-semibold">{isArabic ? 'نتيجتك:' : 'Your result:'}</span> {answerToCategory[quizResult] || (isArabic ? 'متنوع' : 'Mixed')}
                 <span className="mx-2">•</span>
                 <span className="font-semibold">{isArabic ? 'أفضل التطابقات:' : 'Top matches:'}</span>
               </div>
@@ -587,7 +587,7 @@ function RoadMap() {
 
             {!quizResult && !showAllFields && (
               <div className="mb-4 rounded-xl bg-blue-50 border border-blue-200 p-3 text-sm text-blue-800">
-                <span className="font-semibold">💡</span> {isArabic ? 'عرض أفضل ١٠ مجالات. اضغط على "عرض الكل" لرؤية جميع المجالات.' : 'Showing top 10 fields. Click "Show All Fields" to see all 53 career fields.'}
+                <span className="font-semibold">💡</span> {isArabic ? 'عرض أفضل ١٠ مجالات. اضغط على "عرض الكل" لرؤية جميع المجالات.' : `Showing top 10 fields. Click "Show All Fields" to see all ${sortedFields.length} career fields.`}
               </div>
             )}
 

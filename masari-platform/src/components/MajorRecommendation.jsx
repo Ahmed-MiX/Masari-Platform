@@ -3,7 +3,7 @@ import { useLanguage } from '../hooks/useLanguage'
 import { fetchMajorRecommendation } from '../services/aiRoadmapService'
 
 function MajorRecommendation({ fieldId, onAccept, onDecline }) {
-  const { t, isArabic } = useLanguage()
+  const { t, isArabic, tMajor } = useLanguage()
   const [recommendation, setRecommendation] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -72,14 +72,14 @@ function MajorRecommendation({ fieldId, onAccept, onDecline }) {
         </div>
         <div>
           <h3 className="text-lg font-bold text-slate-900">{t('roadmap.recommendedMajor')}</h3>
-          <p className="text-sm text-slate-600">{recommendation.reason}</p>
+          <p className="text-sm text-slate-600">{isArabic && recommendation.reason_ar ? recommendation.reason_ar : recommendation.reason}</p>
         </div>
       </div>
 
       {/* Recommended Major Card */}
       <div className="rounded-xl border-2 border-masari-primary bg-white p-4 mb-4">
         <div className="flex items-center justify-between mb-3">
-          <h4 className="text-xl font-bold text-slate-900">{recommendation.recommended.major}</h4>
+          <h4 className="text-xl font-bold text-slate-900">{tMajor(recommendation.recommended.major)}</h4>
           <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-semibold text-emerald-700">
             {Math.round(recommendation.recommended.score * 100)}% {isArabic ? 'تطابق' : 'match'}
           </span>
@@ -124,7 +124,7 @@ function MajorRecommendation({ fieldId, onAccept, onDecline }) {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs text-slate-500 mb-1">{t('roadmap.alternativeMajor')}</p>
-              <h4 className="font-semibold text-slate-900">{recommendation.alternative.major}</h4>
+              <h4 className="font-semibold text-slate-900">{tMajor(recommendation.alternative.major)}</h4>
             </div>
             <span className="rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-700">
               {Math.round(recommendation.alternative.score * 100)}% {isArabic ? 'تطابق' : 'match'}
