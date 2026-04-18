@@ -13,7 +13,7 @@ function BrandLogo({ compact = false, withSubtitle = true, className = '', to = 
       {withSubtitle && (
         <span className="hidden sm:block leading-tight border-s-2 border-masari-primary/30 ps-3 py-1">
           <span className="block text-xs font-semibold text-slate-500 leading-relaxed">
-            PSAU Career Guidance<br/>Platform
+            {isArabic ? <>منصة التوجيه المهني<br/>جامعة الأمير سطام</> : <>PSAU Career Guidance<br/>Platform</>}
           </span>
         </span>
       )}

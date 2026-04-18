@@ -513,6 +513,7 @@ const translations = {
       ctaButton: 'Join Masari Free',
       footerOne: '2026 Masari Platform. Built for ambitious students.',
       footerTwo: 'Connect courses, skills, and career opportunities in one place.',
+      preview: 'Preview',
     },
     // [OMNI-i18n] Field name translations (English identity map)
     fieldNames: {
@@ -1104,6 +1105,7 @@ const translations = {
       ctaButton: 'انضم إلى مساري مجاناً',
       footerOne: 'منصة مساري 2026. صممت للطلاب الطموحين.',
       footerTwo: 'اربط بين المقررات والمهارات والفرص المهنية في مكان واحد.',
+      preview: 'معاينة',
     },
     fieldNames: {
       'Application Programmer': 'مبرمج تطبيقات',

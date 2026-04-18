@@ -81,7 +81,7 @@ function MajorRecommendation({ fieldId, onAccept, onDecline }) {
         <div className="flex items-center justify-between mb-3">
           <h4 className="text-xl font-bold text-slate-900">{recommendation.recommended.major}</h4>
           <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-semibold text-emerald-700">
-            {Math.round(recommendation.recommended.score * 100)}% match
+            {Math.round(recommendation.recommended.score * 100)}% {isArabic ? 'تطابق' : 'match'}
           </span>
         </div>
         
@@ -127,7 +127,7 @@ function MajorRecommendation({ fieldId, onAccept, onDecline }) {
               <h4 className="font-semibold text-slate-900">{recommendation.alternative.major}</h4>
             </div>
             <span className="rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-700">
-              {Math.round(recommendation.alternative.score * 100)}% match
+              {Math.round(recommendation.alternative.score * 100)}% {isArabic ? 'تطابق' : 'match'}
             </span>
           </div>
         </div>

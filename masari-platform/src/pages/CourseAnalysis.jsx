@@ -16,7 +16,7 @@ function unique(items) {
 }
 
 function CourseAnalysis() {
-  const { t, isArabic } = useLanguage()
+  const { t, isArabic, tMajor } = useLanguage()
   const user = getCurrentUser()
   const defaultMajor = majors.includes(user?.profile?.major) ? user.profile.major : majors[0]
 
@@ -202,7 +202,7 @@ function CourseAnalysis() {
 
       setAiResult(result)
     } catch (error) {
-      setAiError(error instanceof Error ? error.message : 'Failed to run AI analysis')
+      setAiError(error instanceof Error ? error.message : (isArabic ? 'فشل تشغيل تحليل الذكاء الاصطناعي' : 'Failed to run AI analysis'))
     } finally {
       setAiLoading(false)
     }
@@ -242,7 +242,7 @@ function CourseAnalysis() {
             >
               {majors.map((major) => (
                 <option key={major} value={major}>
-                  {t('course.majorFilter')}: {major}
+                  {t('course.majorFilter')}: {tMajor(major)}
                 </option>
               ))}
             </select>

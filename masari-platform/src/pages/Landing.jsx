@@ -96,7 +96,7 @@ function Landing() {
                 <div className="mb-5 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-masari-primary to-[#2d5f5b] p-4">
                   <BrandLogo compact={false} withSubtitle={false} to="/home" />
                   <div className="flex-1" />
-                  <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-bold text-white">Preview</span>
+                  <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-bold text-white">{t('landing.preview')}</span>
                 </div>
                 <p className="text-sm font-semibold text-slate-500">{t('landing.semester')}</p>
                 <h2 className="mt-2 font-display text-2xl font-bold text-slate-900">

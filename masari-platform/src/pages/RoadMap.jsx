@@ -830,9 +830,9 @@ function RoadMap() {
                     curriculumData.source === 'ai-cache' ? 'bg-blue-100 text-blue-700' :
                     'bg-gray-100 text-gray-700'
                   }`}>
-                    {curriculumData.source === 'ai-generated' ? '✨ AI Generated' :
-                     curriculumData.source === 'ai-cache' ? '⚡ AI Cached' :
-                     '💾 Database'}
+                    {curriculumData.source === 'ai-generated' ? (isArabic ? '✨ مُنشأ بالذكاء الاصطناعي' : '✨ AI Generated') :
+                     curriculumData.source === 'ai-cache' ? (isArabic ? '⚡ محفوظ مسبقاً' : '⚡ AI Cached') :
+                     (isArabic ? '💾 قاعدة البيانات' : '💾 Database')}
                   </div>
                 )}
               </div>
@@ -883,7 +883,9 @@ function RoadMap() {
                           resource.type === 'course' ? 'bg-blue-100 text-blue-800' :
                           'bg-purple-100 text-purple-800'
                         }`}>
-                          {resource.type}
+                          {resource.type === 'certification' ? (isArabic ? 'شهادة' : 'certification') :
+                           resource.type === 'course' ? (isArabic ? 'دورة' : 'course') :
+                           (isArabic ? 'مشروع' : resource.type)}
                         </span>
                         <p className="font-semibold text-slate-900">{resource.name}</p>
                       </div>
