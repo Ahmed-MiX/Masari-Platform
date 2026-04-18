@@ -168,24 +168,5 @@ export function analyzeCurriculum(fieldId, majorId) {
   };
 }
 
-export function getCurriculumSummary(roadmapId) {
-  const database = getDb();
-  const stmt = database.prepare(`
-    SELECT COUNT(*) as count
-    FROM roadmap_courses
-    WHERE roadmap_id = ?
-  `);
-  const result = stmt.get(roadmapId);
-  
-  const externalsStmt = database.prepare(`
-    SELECT COUNT(*) as count
-    FROM externals
-    WHERE roadmap_id = ?
-  `);
-  const externalsResult = externalsStmt.get(roadmapId);
-  
-  return {
-    totalCourses: result.count,
-    totalExternals: externalsResult.count,
-  };
-}
+// [PATCH-001] getCurriculumSummary REMOVED — was dead code referencing undefined getDb().
+// Functionality already covered by analyzeCurriculum() which uses getFullRoadmapData().

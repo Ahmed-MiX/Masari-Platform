@@ -39,7 +39,7 @@ async function main() {
   }
 
   console.log(`Translating ${titles.length} titles and ${descs.length} descriptions...`);
-  
+
   const arTitles = [];
   const arDescs = [];
 

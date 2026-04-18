@@ -38,7 +38,7 @@ const IconBriefcase = () => (
 
 function Dashboard() {
   const navigate = useNavigate()
-  const { t, isArabic } = useLanguage()
+  const { t, isArabic, tField, tMajor, tProfile } = useLanguage()
   const authUser = useMemo(() => getCurrentUser(), [])
   const guestData = useMemo(() => (authUser ? null : guestDataService.getGuestData()), [authUser])
   const [selectedRoadmapKey, setSelectedRoadmapKey] = useState('')
@@ -56,15 +56,15 @@ function Dashboard() {
     return isLoggedIn ? authUser?.profile : guestData?.profile || {}
   }, [isLoggedIn, authUser, guestData])
 
-  const university = useMemo(() => profile.university ?? 'N/A', [profile])
-  const college = useMemo(() => profile.college ?? 'N/A', [profile])
+  const university = useMemo(() => tProfile(profile.university ?? 'N/A'), [profile, tProfile])
+  const college = useMemo(() => tProfile(profile.college ?? 'N/A'), [profile, tProfile])
   const majorCandidate = useMemo(() => profile.major ?? '', [profile])
   const major = useMemo(() => majors.includes(majorCandidate) ? majorCandidate : 'N/A', [majorCandidate])
-  const collegeYear = useMemo(() => profile.collegeYear ?? 'N/A', [profile])
-  const semesterYear = useMemo(() => profile.semesterYear ?? 'N/A', [profile])
+  const collegeYear = useMemo(() => tProfile(profile.collegeYear ?? 'N/A'), [profile, tProfile])
+  const semesterYear = useMemo(() => tProfile(profile.semesterYear ?? 'N/A'), [profile, tProfile])
   const studentId = useMemo(() => profile.studentId ?? 'N/A', [profile])
   const gpa = useMemo(() => profile.gpa ?? 'N/A', [profile])
-  const fullName = useMemo(() => profile.fullName ?? (isGuest ? t('dashboard.guestUser') : 'Student'), [profile, isGuest, t])
+  const fullName = useMemo(() => tProfile(profile.fullName ?? (isGuest ? t('dashboard.guestUser') : 'Student')), [profile, isGuest, t, tProfile])
 
   const recommendedJobs = useMemo(() => {
     return getRecommendedCareers(college, major)
@@ -147,8 +147,8 @@ function Dashboard() {
     })
   }, [selectedProgress])
 
-  const roadmapDisplayName = selectedProgress?.careerTitle || selectedProgress?.careerId || '-'
-  const roadmapMajor = selectedProgress?.major || '-'
+  const roadmapDisplayName = tField(selectedProgress?.careerTitle || selectedProgress?.careerId || '-')
+  const roadmapMajor = tMajor(selectedProgress?.major || '-')
   const roadmapUpdatedAt = formatUpdatedAt(selectedProgress?.updatedAt, isArabic)
   const selectedCurriculum = useMemo(() => {
     if (!selectedProgress?.major) {
@@ -318,7 +318,7 @@ function Dashboard() {
   const profileFields = [
     { label: t('dashboard.university'), value: university, icon: '🏛️' },
     { label: t('dashboard.college'), value: college || '-', icon: '🎓' },
-    { label: t('dashboard.major'), value: major, icon: '📚' },
+    { label: t('dashboard.major'), value: tMajor(major), icon: '📚' },
     { label: t('dashboard.collegeYear'), value: collegeYear, icon: '📅' },
     { label: t('dashboard.semester'), value: semesterYear, icon: '📆' },
     { label: t('dashboard.studentId'), value: studentId, icon: '🪪' },
@@ -370,7 +370,7 @@ function Dashboard() {
               <p className="text-sm font-bold text-slate-700">{t('roadmap.favoriteRoadmaps')}</p>
               <ul className="mt-2 space-y-1 text-sm text-slate-500">
                 {favoriteRoadmapCareers.map((career) => (
-                  <li key={career.id}>• {isArabic && career.arTitle ? career.arTitle : career.title} ({career.major})</li>
+                  <li key={career.id}>• {isArabic && career.arTitle ? career.arTitle : career.title} ({tMajor(career.major)})</li>
                 ))}
               </ul>
             </div>
@@ -396,7 +396,7 @@ function Dashboard() {
                 </div>
                 <div>
                   <p className="text-xs font-semibold text-slate-400">{t('dashboard.careerGoal')}</p>
-                  <p className="text-sm font-bold text-slate-800">{profile.careerGoal || '-'}</p>
+                  <p className="text-sm font-bold text-slate-800">{tProfile(profile.careerGoal || '-')}</p>
                 </div>
               </div>
             </div>
@@ -419,7 +419,7 @@ function Dashboard() {
                 >
                   {roadmapProgress.map((item) => (
                     <option key={item.roadmapKey} value={item.roadmapKey}>
-                      {(item.careerTitle || item.careerId || t('dashboard.unnamedRoadmap')) + ` - ${item.completionPercent ?? 0}%`}
+                      {tField(item.careerTitle || item.careerId || t('dashboard.unnamedRoadmap')) + ` - ${item.completionPercent ?? 0}%`}
                     </option>
                   ))}
                 </select>
@@ -436,7 +436,7 @@ function Dashboard() {
                       <li key={item.roadmapKey} className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 transition-all ${isCurrent ? 'border-masari-primary/30 bg-masari-primary/5' : 'border-masari-border bg-white hover:border-masari-accent'}`}>
                         <div>
                           <p className={`text-sm font-semibold ${isCurrent ? 'text-masari-primary' : 'text-slate-800'}`}>
-                            {item.careerTitle || item.careerId || t('dashboard.unnamedRoadmap')}
+                            {tField(item.careerTitle || item.careerId || t('dashboard.unnamedRoadmap'))}
                           </p>
                           <p className="text-xs text-slate-500">{item.completionPercent ?? 0}%</p>
                         </div>

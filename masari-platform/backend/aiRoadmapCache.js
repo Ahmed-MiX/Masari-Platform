@@ -37,6 +37,19 @@ function getDb() {
   return db;
 }
 
+// [PATCH-002] Graceful shutdown — close read-write cache DB connection
+export function closeCacheDb() {
+  if (db) {
+    try {
+      db.close();
+      db = null;
+      console.log('[SQLite/Cache] Cache database connection closed gracefully.');
+    } catch (err) {
+      console.error('[SQLite/Cache] Error closing cache database:', err.message);
+    }
+  }
+}
+
 export function getCachedRoadmap(fieldId, majorName, language = 'en') {
   try {
     const database = getDb();
